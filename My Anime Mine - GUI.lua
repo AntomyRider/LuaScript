@@ -1,0 +1,741 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+
+local StringMod = nil
+pcall(function()
+    StringMod = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("String"))
+end)
+
+-- โหลด Lucide Icons
+local LucideIcons = nil
+pcall(function()
+    LucideIcons = loadstring(game:HttpGet("https://raw.githubusercontent.com/Footagesus/Icons/main/Main-v2.lua"))()
+    LucideIcons.SetIconsType("lucide")
+end)
+
+local function applyLucideIcon(imgLabel, iconName, color)
+    if not LucideIcons or not iconName then
+        return false
+    end
+    local ok, data = pcall(LucideIcons.Icon, iconName)
+    if ok and type(data) == "table" and data[1] then
+        imgLabel.Image = data[1]
+        if type(data[2]) == "table" then
+            if data[2].ImageRectPosition then
+                imgLabel.ImageRectOffset = data[2].ImageRectPosition
+            end
+            if data[2].ImageRectSize then
+                imgLabel.ImageRectSize = data[2].ImageRectSize
+            end
+        end
+        imgLabel.ImageColor3 = color or Color3.fromRGB(255, 255, 255)
+        return true
+    end
+    return false
+end
+
+local TerminalUI = {}
+TerminalUI.__index = TerminalUI
+
+local function formatElapsed(sec)
+    sec = math.max(0, math.floor(sec))
+    local h = math.floor(sec / 3600)
+    local m = math.floor((sec % 3600) / 60)
+    local s = sec % 60
+    return string.format("%02d:%02d:%02d", h, m, s)
+end
+
+local function loadMonoFont(customFont, weight)
+    if typeof(customFont) == "Font" then
+        return Font.new(customFont.Family, weight or customFont.Weight, customFont.Style)
+    end
+    local ok, f = pcall(function()
+        return Font.new("rbxasset://fonts/families/RobotoMono.json", weight or Enum.FontWeight.Regular)
+    end)
+    if ok and f then
+        return f
+    end
+    return Font.fromEnum(Enum.Font.Code)
+end
+
+local function percentToColor(pct)
+    pct = math.clamp(pct, 0, 1)
+    return Color3.fromHSV(pct * 0.35, 0.88, 0.96)
+end
+
+local function shadeColor(c, mult)
+    return Color3.new(
+        math.clamp(c.R * mult, 0, 1),
+        math.clamp(c.G * mult, 0, 1),
+        math.clamp(c.B * mult, 0, 1)
+    )
+end
+
+local function formatShortNumber(n)
+    n = tonumber(n) or 0
+    if StringMod then
+        local ok, res = pcall(function()
+            return StringMod:ToMoney(n)
+        end)
+        if ok and type(res) == "string" then
+            return (res:gsub("^%$", ""))
+        end
+    end
+    return string.format("%.2e", n)
+end
+
+local function readPower()
+    local p = tonumber(LocalPlayer:GetAttribute("MinePower")) or 0
+    return formatShortNumber(p)
+end
+
+local function readCash()
+    local ls = LocalPlayer:FindFirstChild("leaderstats")
+    local cash = ls and ls:FindFirstChild("Cash")
+    return cash and tostring(cash.Value) or "$0"
+end
+
+local function readGems()
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    local ok, text = pcall(function()
+        return pg.MineGui.GemsHolder.Body.Row.Amount.Text
+    end)
+    return (ok and text and text ~= "") and tostring(text) or "0"
+end
+
+function TerminalUI.new(props)
+    props = props or {}
+    local self = setmetatable({}, TerminalUI)
+
+    self._fontRegular = loadMonoFont(props.fontFace, Enum.FontWeight.Regular)
+    self._fontBold = loadMonoFont(props.fontFace, Enum.FontWeight.Bold)
+
+    local guiName = props.name or "TerminalHubUI"
+    local parentGui = (gethui and gethui()) or CoreGui
+    local old = parentGui:FindFirstChild(guiName)
+    if old then
+        old:Destroy()
+    end
+
+    -- ScreenGui
+    local gui = Instance.new("ScreenGui")
+    gui.Name = guiName
+    gui.ResetOnSpawn = false
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    if not pcall(function() gui.Parent = parentGui end) then
+        gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    end
+    self._gui = gui
+
+    -- กรอบหลัก (Main Frame)
+    local main = Instance.new("Frame")
+    main.Name = "MainFrame"
+    main.Size = props.size or UDim2.fromOffset(460, 374)
+    main.Position = props.position or UDim2.new(0.5, -230, 0.5, -187)
+    main.BackgroundColor3 = Color3.fromRGB(15, 17, 23)
+    main.BackgroundTransparency = 0.05
+    main.BorderSizePixel = 0
+    main.Parent = gui
+    self._main = main
+
+    local mainCorner = Instance.new("UICorner")
+    mainCorner.CornerRadius = UDim.new(0, 10)
+    mainCorner.Parent = main
+
+    local mainStroke = Instance.new("UIStroke")
+    mainStroke.Color = Color3.fromRGB(48, 54, 70)
+    mainStroke.Thickness = 1.2
+    mainStroke.Parent = main
+
+    -- แถบ Title Bar
+    local topBar = Instance.new("Frame")
+    topBar.Name = "TopBar"
+    topBar.Size = UDim2.new(1, 0, 0, 38)
+    topBar.BackgroundColor3 = Color3.fromRGB(22, 25, 34)
+    topBar.BorderSizePixel = 0
+    topBar.Parent = main
+
+    local topCorner = Instance.new("UICorner")
+    topCorner.CornerRadius = UDim.new(0, 10)
+    topCorner.Parent = topBar
+
+    local topFix = Instance.new("Frame")
+    topFix.Size = UDim2.new(1, 0, 0, 10)
+    topFix.Position = UDim2.new(0, 0, 1, -10)
+    topFix.BackgroundColor3 = topBar.BackgroundColor3
+    topFix.BorderSizePixel = 0
+    topFix.Parent = topBar
+
+    local divider = Instance.new("Frame")
+    divider.Size = UDim2.new(1, 0, 0, 1)
+    divider.Position = UDim2.new(0, 0, 1, -1)
+    divider.BackgroundColor3 = Color3.fromRGB(48, 54, 70)
+    divider.BorderSizePixel = 0
+    divider.Parent = topBar
+
+    -- Title ฝั่งซ้าย
+    local titleLabel = Instance.new("TextLabel")
+    titleLabel.Name = "Title"
+    titleLabel.Size = UDim2.new(0.65, -12, 1, 0)
+    titleLabel.Position = UDim2.fromOffset(14, 0)
+    titleLabel.BackgroundTransparency = 1
+    titleLabel.FontFace = self._fontBold
+    titleLabel.Text = props.title or "Terminal Hub x My Anime My"
+    titleLabel.TextColor3 = Color3.fromRGB(238, 242, 250)
+    titleLabel.TextSize = 14
+    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+    titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    titleLabel.Parent = topBar
+    self._titleLabel = titleLabel
+
+    -- Time ฝั่งขวา
+    local timeLabel = Instance.new("TextLabel")
+    timeLabel.Name = "Time"
+    timeLabel.Size = UDim2.new(0.35, -14, 1, 0)
+    timeLabel.Position = UDim2.new(0.65, 0, 0, 0)
+    timeLabel.BackgroundTransparency = 1
+    timeLabel.FontFace = self._fontRegular
+    timeLabel.Text = "Time : 00:00:00"
+    timeLabel.TextColor3 = Color3.fromRGB(148, 163, 184)
+    timeLabel.TextSize = 13
+    timeLabel.TextXAlignment = Enum.TextXAlignment.Right
+    timeLabel.Parent = topBar
+    self._timeLabel = timeLabel
+
+    -- พื้นที่เนื้อหา (Content)
+    local content = Instance.new("Frame")
+    content.Name = "Content"
+    content.Size = UDim2.new(1, 0, 1, -68)
+    content.Position = UDim2.fromOffset(0, 38)
+    content.BackgroundTransparency = 1
+    content.Parent = main
+    self._content = content
+
+    local contentPad = Instance.new("UIPadding")
+    contentPad.PaddingTop = UDim.new(0, 12)
+    contentPad.PaddingBottom = UDim.new(0, 12)
+    contentPad.PaddingLeft = UDim.new(0, 14)
+    contentPad.PaddingRight = UDim.new(0, 14)
+    contentPad.Parent = content
+
+    local contentList = Instance.new("UIListLayout")
+    contentList.Padding = UDim.new(0, 10)
+    contentList.SortOrder = Enum.SortOrder.LayoutOrder
+    contentList.Parent = content
+
+    -- =========================================================
+    -- แถวที่ 1: Zone Grid 1–15 (1–7 บน | 8–14 ล่าง | 15 ใหญ่ขวา)
+    -- =========================================================
+    local zoneGrid = Instance.new("Frame")
+    zoneGrid.Name = "ZoneGrid"
+    zoneGrid.LayoutOrder = 1
+    zoneGrid.Size = UDim2.new(1, 0, 0, 76)
+    zoneGrid.BackgroundTransparency = 1
+    zoneGrid.Parent = content
+
+    -- ฝั่งซ้ายสำหรับกล่อง 1-7 และ 8-14
+    local leftGrid = Instance.new("Frame")
+    leftGrid.Name = "LeftGrid"
+    leftGrid.Size = UDim2.new(1, -78, 1, 0)
+    leftGrid.Position = UDim2.new(0, 0, 0, 0)
+    leftGrid.BackgroundTransparency = 1
+    leftGrid.Parent = zoneGrid
+
+    local zoneBoxes = {}
+
+    local function createZoneCell(parent, zoneNum, pos, size, textSize)
+        local cell = Instance.new("Frame")
+        cell.Name = "Zone_" .. zoneNum
+        cell.Position = pos
+        cell.Size = size
+        cell.BackgroundColor3 = Color3.fromRGB(18, 21, 30)
+        cell.BorderSizePixel = 0
+        cell.ClipsDescendants = true
+        cell.Parent = parent
+
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 7)
+        corner.Parent = cell
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Color3.fromRGB(44, 50, 68)
+        stroke.Thickness = 1.1
+        stroke.Parent = cell
+
+        -- แท่ง Fill 3D ด้านในกล่อง (วิ่งจากล่างขึ้นบน)
+        local fill = Instance.new("Frame")
+        fill.Name = "Fill"
+        fill.AnchorPoint = Vector2.new(0, 1)
+        fill.Position = UDim2.new(0, 0, 1, 0)
+        fill.Size = UDim2.fromScale(1, 0)
+        fill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        fill.BorderSizePixel = 0
+        fill.ZIndex = 2
+        fill.Parent = cell
+
+        local fillGrad = Instance.new("UIGradient")
+        fillGrad.Rotation = 90
+        fillGrad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0.0, Color3.fromRGB(74, 222, 128)),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(34, 197, 94)),
+            ColorSequenceKeypoint.new(1.0, Color3.fromRGB(21, 128, 61)),
+        })
+        fillGrad.Parent = fill
+
+        -- แถบเงามันด้านบนของกล่อง 3D
+        local gloss = Instance.new("Frame")
+        gloss.Size = UDim2.new(1, -4, 0.35, 0)
+        gloss.Position = UDim2.fromOffset(2, 2)
+        gloss.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        gloss.BackgroundTransparency = 0.82
+        gloss.BorderSizePixel = 0
+        gloss.ZIndex = 3
+        gloss.Parent = fill
+        local gc = Instance.new("UICorner")
+        gc.CornerRadius = UDim.new(0, 4)
+        gc.Parent = gloss
+
+        -- เลขโซนตรงกลางกล่อง
+        local numLabel = Instance.new("TextLabel")
+        numLabel.Size = UDim2.fromScale(1, 1)
+        numLabel.BackgroundTransparency = 1
+        numLabel.FontFace = self._fontBold
+        numLabel.Text = tostring(zoneNum)
+        numLabel.TextColor3 = Color3.fromRGB(110, 122, 148)
+        numLabel.TextSize = textSize or 14
+        numLabel.TextXAlignment = Enum.TextXAlignment.Center
+        numLabel.TextYAlignment = Enum.TextYAlignment.Center
+        numLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+        numLabel.TextStrokeTransparency = 0.4
+        numLabel.ZIndex = 4
+        numLabel.Parent = cell
+
+        zoneBoxes[zoneNum] = {
+            cell = cell,
+            stroke = stroke,
+            fill = fill,
+            fillGrad = fillGrad,
+            label = numLabel,
+        }
+    end
+
+    -- สร้างกล่อง 1–7 (แถวบน) และ 8–14 (แถวล่าง)
+    local rowTop = Instance.new("Frame")
+    rowTop.Size = UDim2.new(1, 0, 0, 35)
+    rowTop.Position = UDim2.new(0, 0, 0, 0)
+    rowTop.BackgroundTransparency = 1
+    rowTop.Parent = leftGrid
+
+    local rowBot = Instance.new("Frame")
+    rowBot.Size = UDim2.new(1, 0, 0, 35)
+    rowBot.Position = UDim2.new(0, 0, 0, 41)
+    rowBot.BackgroundTransparency = 1
+    rowBot.Parent = leftGrid
+
+    for col = 0, 6 do
+        local xScale = col / 7
+        local cellSize = UDim2.new(1 / 7, -4, 1, 0)
+        local cellPos = UDim2.new(xScale, 2, 0, 0)
+        createZoneCell(rowTop, col + 1, cellPos, cellSize, 14)
+        createZoneCell(rowBot, col + 8, cellPos, cellSize, 14)
+    end
+
+    -- สร้างกล่อง 15 (ใหญ่ ครอบ 2 แถวฝั่งขวา)
+    createZoneCell(
+        zoneGrid,
+        15,
+        UDim2.new(1, -72, 0, 0),
+        UDim2.new(0, 72, 1, 0),
+        22
+    )
+
+    self._zoneBoxes = zoneBoxes
+
+    -- =========================================================
+    -- Helper: กล่อง UX แนว Squircle คลีน ๆ
+    -- =========================================================
+    local function makeIconBox(parent, opts)
+        local box = Instance.new("Frame")
+        box.Name = opts.name or "Box"
+        box.LayoutOrder = opts.order or 0
+        box.Position = opts.pos or UDim2.new(0, 0, 0, 0)
+        box.Size = opts.size or UDim2.new(0.5, -5, 1, 0)
+        box.BackgroundColor3 = Color3.fromRGB(20, 23, 32)
+        box.BorderSizePixel = 0
+        box.Parent = parent
+
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, 10)
+        c.Parent = box
+
+        local s = Instance.new("UIStroke")
+        s.Color = Color3.fromRGB(44, 50, 68)
+        s.Thickness = 1
+        s.Parent = box
+
+        local topCol = opts.gradTop or opts.badgeColor or Color3.fromRGB(250, 175, 20)
+        local botCol = opts.gradBottom or shadeColor(topCol, 0.68)
+
+        local iconBg = Instance.new("Frame")
+        iconBg.Name = "IconBg"
+        iconBg.AnchorPoint = Vector2.new(0.5, 0.5)
+        iconBg.Position = UDim2.new(0, 29, 0.5, 0)
+        iconBg.Size = UDim2.fromOffset(34, 34)
+        iconBg.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        iconBg.BorderSizePixel = 0
+        iconBg.ClipsDescendants = true
+        iconBg.Parent = box
+
+        local bgCorner = Instance.new("UICorner")
+        bgCorner.CornerRadius = UDim.new(0, 10)
+        bgCorner.Parent = iconBg
+
+        local bgGrad = Instance.new("UIGradient")
+        bgGrad.Rotation = 90
+        bgGrad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0.0, topCol),
+            ColorSequenceKeypoint.new(1.0, botCol),
+        })
+        bgGrad.Parent = iconBg
+
+        if opts.image then
+            local avatar = Instance.new("ImageLabel")
+            avatar.Size = UDim2.fromScale(1, 1)
+            avatar.BackgroundTransparency = 1
+            avatar.Image = opts.image
+            avatar.ScaleType = Enum.ScaleType.Crop
+            avatar.Parent = iconBg
+        else
+            local img = Instance.new("ImageLabel")
+            img.AnchorPoint = Vector2.new(0.5, 0.5)
+            img.Position = UDim2.fromScale(0.5, 0.5)
+            img.Size = UDim2.fromOffset(20, 20)
+            img.BackgroundTransparency = 1
+            img.ScaleType = Enum.ScaleType.Fit
+            img.Parent = iconBg
+
+            if not applyLucideIcon(img, opts.lucide, opts.iconColor or Color3.fromRGB(255, 252, 240)) then
+                img:Destroy()
+                local fallback = Instance.new("TextLabel")
+                fallback.Size = UDim2.fromScale(1, 1)
+                fallback.BackgroundTransparency = 1
+                fallback.FontFace = self._fontBold
+                fallback.Text = opts.fallback or "•"
+                fallback.TextColor3 = Color3.fromRGB(255, 255, 255)
+                fallback.TextSize = 16
+                fallback.Parent = iconBg
+            end
+        end
+
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, -68, 0, 16)
+        lbl.Position = UDim2.fromOffset(58, 8)
+        lbl.BackgroundTransparency = 1
+        lbl.FontFace = self._fontRegular
+        lbl.Text = opts.label or ""
+        lbl.TextColor3 = Color3.fromRGB(130, 145, 175)
+        lbl.TextSize = 11
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.Parent = box
+
+        local val = Instance.new("TextLabel")
+        val.Size = UDim2.new(1, -68, 0, 22)
+        val.Position = UDim2.fromOffset(58, 26)
+        val.BackgroundTransparency = 1
+        val.FontFace = self._fontBold
+        val.Text = opts.value or "-"
+        val.TextColor3 = opts.valueColor or Color3.fromRGB(238, 242, 250)
+        val.TextSize = 15
+        val.TextXAlignment = Enum.TextXAlignment.Left
+        val.TextTruncate = Enum.TextTruncate.AtEnd
+        val.Parent = box
+
+        return val
+    end
+
+    local function makeRow(name, order)
+        local row = Instance.new("Frame")
+        row.Name = name
+        row.LayoutOrder = order
+        row.Size = UDim2.new(1, 0, 0, 56)
+        row.BackgroundTransparency = 1
+        row.Parent = content
+        return row
+    end
+
+    -- =========================================================
+    -- แถวที่ 2: STATUS (เต็มแถว)
+    -- =========================================================
+    self._statusValue = makeIconBox(content, {
+        name = "StatusBox",
+        order = 2,
+        size = UDim2.new(1, 0, 0, 56),
+        lucide = "activity",
+        gradTop = Color3.fromRGB(56, 189, 248),
+        gradBottom = Color3.fromRGB(2, 132, 199),
+        iconColor = Color3.fromRGB(240, 249, 255),
+        label = "STATUS",
+        value = props.status or "Idle",
+        valueColor = Color3.fromRGB(56, 189, 248),
+    })
+
+    -- =========================================================
+    -- แถวที่ 3: Player (ซ้าย) + Power Team (ขวา)
+    -- =========================================================
+    local row1 = makeRow("Row1", 3)
+    local avatarUrl = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=100&h=100", LocalPlayer.UserId)
+
+    self._nameValue = makeIconBox(row1, {
+        name = "PlayerBox",
+        pos = UDim2.new(0, 0, 0, 0),
+        size = UDim2.new(0.5, -5, 1, 0),
+        image = avatarUrl,
+        gradTop = Color3.fromRGB(129, 140, 248),
+        gradBottom = Color3.fromRGB(79, 70, 229),
+        label = "PLAYER",
+        value = props.playerName or LocalPlayer.Name,
+        valueColor = Color3.fromRGB(238, 242, 250),
+    })
+
+    self._powerValue = makeIconBox(row1, {
+        name = "PowerBox",
+        pos = UDim2.new(0.5, 5, 0, 0),
+        size = UDim2.new(0.5, -5, 1, 0),
+        lucide = "zap",
+        gradTop = Color3.fromRGB(251, 191, 36),
+        gradBottom = Color3.fromRGB(217, 119, 6),
+        iconColor = Color3.fromRGB(255, 251, 235),
+        label = "POWER TEAM",
+        value = props.power or readPower(),
+        valueColor = Color3.fromRGB(251, 191, 36),
+    })
+
+    -- =========================================================
+    -- แถวที่ 4: Cash (ซ้าย) + Gems สีม่วง (ขวา)
+    -- =========================================================
+    local row2 = makeRow("Row2", 4)
+
+    self._cashValue = makeIconBox(row2, {
+        name = "CashBox",
+        pos = UDim2.new(0, 0, 0, 0),
+        size = UDim2.new(0.5, -5, 1, 0),
+        lucide = "coins",
+        gradTop = Color3.fromRGB(52, 211, 153),
+        gradBottom = Color3.fromRGB(5, 150, 105),
+        iconColor = Color3.fromRGB(240, 255, 248),
+        label = "CASH",
+        value = props.cash or readCash(),
+        valueColor = Color3.fromRGB(64, 215, 130),
+    })
+
+    self._gemsValue = makeIconBox(row2, {
+        name = "GemsBox",
+        pos = UDim2.new(0.5, 5, 0, 0),
+        size = UDim2.new(0.5, -5, 1, 0),
+        lucide = "gem",
+        gradTop = Color3.fromRGB(192, 132, 252),
+        gradBottom = Color3.fromRGB(126, 34, 206),
+        iconColor = Color3.fromRGB(250, 245, 255),
+        label = "GEMS",
+        value = props.gems or readGems(),
+        valueColor = Color3.fromRGB(192, 132, 252),
+    })
+
+    -- =========================================================
+    -- Footer (Hardcoded: Made by Terminal Hub)
+    -- =========================================================
+    local footer = Instance.new("Frame")
+    footer.Name = "Footer"
+    footer.Size = UDim2.new(1, 0, 0, 30)
+    footer.Position = UDim2.new(0, 0, 1, -30)
+    footer.BackgroundColor3 = Color3.fromRGB(22, 25, 34)
+    footer.BorderSizePixel = 0
+    footer.Parent = main
+
+    local footerCorner = Instance.new("UICorner")
+    footerCorner.CornerRadius = UDim.new(0, 10)
+    footerCorner.Parent = footer
+
+    local footerFix = Instance.new("Frame")
+    footerFix.Size = UDim2.new(1, 0, 0, 10)
+    footerFix.Position = UDim2.new(0, 0, 0, 0)
+    footerFix.BackgroundColor3 = footer.BackgroundColor3
+    footerFix.BorderSizePixel = 0
+    footerFix.Parent = footer
+
+    local footerDivider = Instance.new("Frame")
+    footerDivider.Size = UDim2.new(1, 0, 0, 1)
+    footerDivider.Position = UDim2.new(0, 0, 0, 0)
+    footerDivider.BackgroundColor3 = Color3.fromRGB(48, 54, 70)
+    footerDivider.BorderSizePixel = 0
+    footerDivider.Parent = footer
+
+    local footerLabel = Instance.new("TextLabel")
+    footerLabel.Size = UDim2.fromScale(1, 1)
+    footerLabel.BackgroundTransparency = 1
+    footerLabel.FontFace = self._fontRegular
+    footerLabel.Text = "Made by Terminal Hub"
+    footerLabel.TextColor3 = Color3.fromRGB(130, 145, 175)
+    footerLabel.TextSize = 11
+    footerLabel.TextXAlignment = Enum.TextXAlignment.Center
+    footerLabel.TextYAlignment = Enum.TextYAlignment.Center
+    footerLabel.Parent = footer
+
+    -- ลากหน้าต่างจาก TopBar ได้
+    local dragging, dragStart, startPos = false, nil, nil
+    topBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = main.Position
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+
+    -- อัปเดต Time + Power + Cash + Gems อัตโนมัติ
+    local startedAt = os.clock()
+    task.spawn(function()
+        while gui.Parent do
+            if props.autoTime ~= false then
+                timeLabel.Text = "Time : " .. formatElapsed(os.clock() - startedAt)
+            end
+            if props.autoStats ~= false then
+                self._powerValue.Text = readPower()
+                self._cashValue.Text = readCash()
+                self._gemsValue.Text = readGems()
+            end
+            task.wait(0.5)
+        end
+    end)
+
+    if props.zone then
+        self:SetZoneProgress(props.zone)
+    end
+
+    local toggleKeys = {
+        [Enum.KeyCode.LeftControl] = true,
+        [Enum.KeyCode.RightControl] = true,
+        [Enum.KeyCode.LeftAlt] = true,
+        [Enum.KeyCode.RightAlt] = true,
+    }
+    self._toggleConn = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if gameProcessed then
+            return
+        end
+        if toggleKeys[input.KeyCode] and gui.Parent then
+            main.Visible = not main.Visible
+        end
+    end)
+
+    return self
+end
+
+function TerminalUI:SetZoneProgress(p)
+    if not self._gui or not self._gui.Parent or type(p) ~= "table" then
+        return
+    end
+
+    local doneZone = math.clamp(tonumber(p.doneZone) or 0, 0, 15)
+    local unlockDone = tonumber(p.unlockDone) or 0
+    local unlockTotal = tonumber(p.unlockTotal) or 0
+    local pct = (unlockTotal > 0) and math.clamp(unlockDone / unlockTotal, 0, 1) or 0
+
+    local greenCol = Color3.fromRGB(34, 197, 94)
+    local activeCol = percentToColor(pct)
+
+    for i = 1, 15 do
+        local b = self._zoneBoxes[i]
+        if b then
+            if i <= doneZone then
+                -- โซนที่ปลดแล้ว: เขียว 3D เต็มกล่อง
+                b.fillGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0.0, shadeColor(greenCol, 1.25)),
+                    ColorSequenceKeypoint.new(0.5, greenCol),
+                    ColorSequenceKeypoint.new(1.0, shadeColor(greenCol, 0.58)),
+                })
+                b.stroke.Color = Color3.fromRGB(74, 222, 128)
+                b.label.TextColor3 = Color3.fromRGB(255, 255, 255)
+                TweenService:Create(b.fill, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    Size = UDim2.fromScale(1, 1),
+                }):Play()
+            elseif i == doneZone + 1 then
+                -- โซนที่กำลังปลดอยู่: Progress 3D วิ่งจากล่างขึ้นบน ไล่สีแดง -> เขียว
+                b.fillGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0.0, shadeColor(activeCol, 1.25)),
+                    ColorSequenceKeypoint.new(0.5, activeCol),
+                    ColorSequenceKeypoint.new(1.0, shadeColor(activeCol, 0.58)),
+                })
+                b.stroke.Color = activeCol
+                b.label.TextColor3 = Color3.fromRGB(255, 255, 255)
+                TweenService:Create(b.fill, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    Size = UDim2.fromScale(1, pct),
+                }):Play()
+            else
+                -- โซนที่ยังล็อกอยู่
+                b.stroke.Color = Color3.fromRGB(44, 50, 68)
+                b.label.TextColor3 = Color3.fromRGB(95, 108, 134)
+                TweenService:Create(b.fill, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    Size = UDim2.fromScale(1, 0),
+                }):Play()
+            end
+        end
+    end
+end
+
+function TerminalUI:SetStatus(text, color)
+    if self._statusValue then
+        self._statusValue.Text = tostring(text)
+        if color then
+            self._statusValue.TextColor3 = color
+        end
+    end
+end
+
+function TerminalUI:SetPlayerName(name)
+    if self._nameValue then self._nameValue.Text = tostring(name) end
+end
+
+function TerminalUI:SetPower(powerText)
+    if self._powerValue then self._powerValue.Text = tostring(powerText) end
+end
+
+function TerminalUI:SetCash(cashText)
+    if self._cashValue then self._cashValue.Text = tostring(cashText) end
+end
+
+function TerminalUI:SetGems(gemsText)
+    if self._gemsValue then self._gemsValue.Text = tostring(gemsText) end
+end
+
+function TerminalUI:SetTitle(text)
+    if self._titleLabel then self._titleLabel.Text = tostring(text) end
+end
+
+function TerminalUI:SetTime(text)
+    if self._timeLabel then self._timeLabel.Text = "Time : " .. tostring(text) end
+end
+
+function TerminalUI:Destroy()
+    if self._toggleConn then
+        self._toggleConn:Disconnect()
+        self._toggleConn = nil
+    end
+    if self._gui then
+        self._gui:Destroy()
+    end
+end
