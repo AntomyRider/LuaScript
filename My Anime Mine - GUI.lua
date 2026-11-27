@@ -140,16 +140,31 @@ function TerminalUI.new(props)
     end
 
     -- ScreenGui
-    local gui = Instance.new("ScreenGui")
+ local gui = Instance.new("ScreenGui")
     gui.Name = guiName
     gui.ResetOnSpawn = false
+    gui.IgnoreGuiInset = true -- ให้พื้นหลังดำคลุมเต็มจอถึงขอบบนสุด
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Parent = parentGui
     self._gui = gui
+    
+    -- Blackscreen 80% (Transparency 0.2 = ทึบ 80%)
+    local blackScreen = Instance.new("Frame")
+    blackScreen.Name = "BlackScreen"
+    blackScreen.Size = UDim2.fromScale(1, 1)
+    blackScreen.Position = UDim2.fromScale(0, 0)
+    blackScreen.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    blackScreen.BackgroundTransparency = props.blackTransparency or 0.2
+    blackScreen.BorderSizePixel = 0
+    blackScreen.Visible = (props.blackScreen ~= false)
+    blackScreen.ZIndex = 1
+    blackScreen.Parent = gui
+    self._blackScreen = blackScreen
 
     -- กรอบหลัก (Main Frame)
     local main = Instance.new("Frame")
     main.Name = "MainFrame"
+    main.ZIndex = 2
     main.Size = props.size or UDim2.fromOffset(460, 374)
     main.Position = props.position or UDim2.new(0.5, -230, 0.5, -187)
     main.BackgroundColor3 = Color3.fromRGB(15, 17, 23)
@@ -647,7 +662,9 @@ function TerminalUI.new(props)
             return
         end
         if toggleKeys[input.KeyCode] and gui.Parent then
-            main.Visible = not main.Visible
+            local show = not main.Visible
+            main.Visible = show
+            blackScreen.Visible = show
         end
     end)
 
