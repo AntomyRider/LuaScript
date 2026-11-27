@@ -4,7 +4,7 @@ local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
-
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 local LocalPlayer = Players.LocalPlayer
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 
@@ -136,6 +136,69 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
             RunService:Set3dRenderingEnabled(render3D)
         end)
     end
+end)
+
+-- =========================================================
+-- 5) ปิด Notifications / Toast / Cutscene / Intro ต่างๆ
+-- =========================================================
+
+
+-- 5.1 ปิด ScreenGui แจ้งเตือนและคัตซีนทั้งหมด (ล็อกไม่ให้เกมเปิดกลับ)
+local blockScreenGuis = {
+    "NotificationsGui",
+    "MineCutsceneGui",
+    "MineZoneIntroGui",
+    "MineUpdateIntroGui",
+    "MineWeatherShowGui",
+    "MineChainedFilmGui",
+    "MineTutorialGui",
+}
+
+local function lockGuiOff(gui)
+    if gui and gui:IsA("ScreenGui") then
+        gui.Enabled = false
+        gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+            if gui.Enabled then
+                gui.Enabled = false
+            end
+        end)
+    end
+end
+
+for _, name in ipairs(blockScreenGuis) do
+    lockGuiOff(PlayerGui:FindFirstChild(name))
+end
+
+PlayerGui.ChildAdded:Connect(function(child)
+    if table.find(blockScreenGuis, child.Name) then
+        lockGuiOff(child)
+    end
+end)
+
+-- 5.2 ปิด Popup แจ้งเตือนตอนเจอไอเทม (FoundToast) ใน MineGui
+local mineGui = PlayerGui:FindFirstChild("MineGui")
+if mineGui then
+    local toast = mineGui:FindFirstChild("FoundToast")
+    if toast and toast:IsA("GuiObject") then
+        toast.Visible = false
+        toast:GetPropertyChangedSignal("Visible"):Connect(function()
+            if toast.Visible then
+                toast.Visible = false
+            end
+        end)
+    end
+end
+
+-- 5.3 ตัดฟังก์ชันสร้าง Notification ตั้งแต่ต้นทาง (ลดการสร้าง Instance & Tween ฟรี)
+pcall(function()
+    local ClientPlayerFunctions = require(Modules:WaitForChild("ClientPlayerFunctions"))
+    ClientPlayerFunctions.AddNotification = function() end
+    ClientPlayerFunctions.SendNotification = function() end
+end)
+
+pcall(function()
+    local ClientUtility = require(Modules:WaitForChild("ClientUtility"))
+    ClientUtility.AddImportantNotification = function() end
 end)
 
 print("[Performance] My Anime Mine Optimizer Enabled (กด F8 เพื่อปิด/เปิดภาพ 3D ตอน AFK)")
