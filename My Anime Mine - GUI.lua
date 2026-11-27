@@ -3,11 +3,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 
-local LocalPlayer = Players.LocalPlayer
+local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 
-local StringMod = nil
+local StringMod, GameStateMod, ItemsMod = nil, nil, nil
 pcall(function()
-    StringMod = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("String"))
+    local mods = ReplicatedStorage:WaitForChild("Modules")
+    StringMod = require(mods:WaitForChild("String"))
+    GameStateMod = require(mods:WaitForChild("GameState"))
+    ItemsMod = require(mods:WaitForChild("Items"))
 end)
 
 -- โหลด Lucide Icons
@@ -140,14 +143,14 @@ function TerminalUI.new(props)
     end
 
     -- ScreenGui
- local gui = Instance.new("ScreenGui")
+    local gui = Instance.new("ScreenGui")
     gui.Name = guiName
     gui.ResetOnSpawn = false
-    gui.IgnoreGuiInset = true -- ให้พื้นหลังดำคลุมเต็มจอถึงขอบบนสุด
+    gui.IgnoreGuiInset = true
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Parent = parentGui
     self._gui = gui
-    
+
     -- Blackscreen 80% (Transparency 0.2 = ทึบ 80%)
     local blackScreen = Instance.new("Frame")
     blackScreen.Name = "BlackScreen"
@@ -165,8 +168,8 @@ function TerminalUI.new(props)
     local main = Instance.new("Frame")
     main.Name = "MainFrame"
     main.ZIndex = 2
-    main.Size = props.size or UDim2.fromOffset(460, 374)
-    main.Position = props.position or UDim2.new(0.5, -230, 0.5, -187)
+    main.Size = props.size or UDim2.fromOffset(460, 560)
+    main.Position = props.position or UDim2.new(0.5, -230, 0.5, -280)
     main.BackgroundColor3 = Color3.fromRGB(15, 17, 23)
     main.BackgroundTransparency = 0.05
     main.BorderSizePixel = 0
@@ -571,6 +574,111 @@ function TerminalUI.new(props)
     })
 
     -- =========================================================
+    -- แถวที่ 5: TEAM UNITS ใน Slot (M1–M8 แบบ 2x4)
+    -- =========================================================
+    local unitsWrap = Instance.new("Frame")
+    unitsWrap.Name = "UnitsGrid"
+    unitsWrap.LayoutOrder = 5
+    unitsWrap.Size = UDim2.new(1, 0, 0, 174)
+    unitsWrap.BackgroundTransparency = 1
+    unitsWrap.Parent = content
+
+    local unitCards = {}
+    for i = 1, 8 do
+        local col = (i - 1) % 2
+        local row = math.floor((i - 1) / 2)
+
+        local card = Instance.new("Frame")
+        card.Name = "Slot_M" .. i
+        card.Size = UDim2.new(0.5, -4, 0, 39)
+        card.Position = UDim2.new(col * 0.5, col == 0 and 0 or 4, 0, row * 45)
+        card.BackgroundColor3 = Color3.fromRGB(20, 23, 32)
+        card.BorderSizePixel = 0
+        card.Parent = unitsWrap
+
+        local cc = Instance.new("UICorner")
+        cc.CornerRadius = UDim.new(0, 8)
+        cc.Parent = card
+
+        local cs = Instance.new("UIStroke")
+        cs.Color = Color3.fromRGB(44, 50, 68)
+        cs.Thickness = 1
+        cs.Parent = card
+
+        local iconBox = Instance.new("Frame")
+        iconBox.Size = UDim2.fromOffset(29, 29)
+        iconBox.Position = UDim2.new(0, 6, 0.5, -14)
+        iconBox.BackgroundColor3 = Color3.fromRGB(28, 33, 46)
+        iconBox.BorderSizePixel = 0
+        iconBox.ClipsDescendants = true
+        iconBox.Parent = card
+
+        local ic = Instance.new("UICorner")
+        ic.CornerRadius = UDim.new(0, 6)
+        ic.Parent = iconBox
+
+        local iconImg = Instance.new("ImageLabel")
+        iconImg.Size = UDim2.fromScale(1, 1)
+        iconImg.BackgroundTransparency = 1
+        iconImg.ScaleType = Enum.ScaleType.Fit
+        iconImg.Parent = iconBox
+
+        local slotBadge = Instance.new("TextLabel")
+        slotBadge.Size = UDim2.fromScale(1, 1)
+        slotBadge.BackgroundTransparency = 1
+        slotBadge.FontFace = self._fontBold
+        slotBadge.Text = "M" .. i
+        slotBadge.TextColor3 = Color3.fromRGB(110, 122, 148)
+        slotBadge.TextSize = 11
+        slotBadge.Parent = iconBox
+
+        local nameLbl = Instance.new("TextLabel")
+        nameLbl.Size = UDim2.new(1, -84, 0, 16)
+        nameLbl.Position = UDim2.fromOffset(42, 4)
+        nameLbl.BackgroundTransparency = 1
+        nameLbl.FontFace = self._fontBold
+        nameLbl.Text = "EMPTY"
+        nameLbl.TextColor3 = Color3.fromRGB(110, 122, 148)
+        nameLbl.TextSize = 11
+        nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+        nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        nameLbl.Parent = card
+
+        local lvlLbl = Instance.new("TextLabel")
+        lvlLbl.Size = UDim2.fromOffset(38, 16)
+        lvlLbl.Position = UDim2.new(1, -44, 0, 4)
+        lvlLbl.BackgroundTransparency = 1
+        lvlLbl.FontFace = self._fontBold
+        lvlLbl.Text = ""
+        lvlLbl.TextColor3 = Color3.fromRGB(251, 191, 36)
+        lvlLbl.TextSize = 10
+        lvlLbl.TextXAlignment = Enum.TextXAlignment.Right
+        lvlLbl.Parent = card
+
+        local subLbl = Instance.new("TextLabel")
+        subLbl.Size = UDim2.new(1, -48, 0, 14)
+        subLbl.Position = UDim2.fromOffset(42, 20)
+        subLbl.BackgroundTransparency = 1
+        subLbl.FontFace = self._fontRegular
+        subLbl.Text = "Slot M" .. i
+        subLbl.TextColor3 = Color3.fromRGB(130, 145, 175)
+        subLbl.TextSize = 10
+        subLbl.TextXAlignment = Enum.TextXAlignment.Left
+        subLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        subLbl.Parent = card
+
+        unitCards[i] = {
+            stroke = cs,
+            iconImg = iconImg,
+            slotBadge = slotBadge,
+            nameLbl = nameLbl,
+            lvlLbl = lvlLbl,
+            subLbl = subLbl,
+        }
+    end
+    self._unitCards = unitCards
+
+    -- =========================================================
     -- Footer (Hardcoded: Made by Terminal Hub)
     -- =========================================================
     local footer = Instance.new("Frame")
@@ -631,7 +739,7 @@ function TerminalUI.new(props)
         end
     end)
 
-    -- อัปเดต Time + Power + Cash + Gems อัตโนมัติ
+    -- อัปเดต Time + Power + Cash + Gems + Units อัตโนมัติ
     local startedAt = os.clock()
     task.spawn(function()
         while gui.Parent do
@@ -642,6 +750,12 @@ function TerminalUI.new(props)
                 self._powerValue.Text = readPower()
                 self._cashValue.Text = readCash()
                 self._gemsValue.Text = readGems()
+                if GameStateMod then
+                    local okD, d = pcall(GameStateMod.GetData, LocalPlayer)
+                    if okD and d and d.MineGame then
+                        self:SetUnits(d.MineGame.Holders, d.MineGame.MinerSlots)
+                    end
+                end
             end
             task.wait(0.5)
         end
@@ -720,6 +834,56 @@ function TerminalUI:SetZoneProgress(p)
     end
 end
 
+function TerminalUI:SetUnits(holders, maxSlots)
+    if not self._gui or not self._gui.Parent or not self._unitCards then
+        return
+    end
+    holders = holders or {}
+    maxSlots = tonumber(maxSlots) or 5
+
+    for i = 1, 8 do
+        local c = self._unitCards[i]
+        local slotKey = "M" .. i
+        local h = holders[slotKey]
+
+        if i > maxSlots then
+            c.iconImg.Image = ""
+            c.slotBadge.Visible = true
+            c.nameLbl.Text = "LOCKED"
+            c.nameLbl.TextColor3 = Color3.fromRGB(90, 98, 120)
+            c.lvlLbl.Text = ""
+            c.subLbl.Text = "Slot " .. slotKey
+            c.stroke.Color = Color3.fromRGB(34, 38, 52)
+        elseif type(h) == "table" and h.CharName and h.CharName ~= "" then
+            c.nameLbl.Text = tostring(h.CharName)
+            c.nameLbl.TextColor3 = Color3.fromRGB(238, 242, 250)
+            c.lvlLbl.Text = "Lv." .. tostring(h.CharLevel or 1)
+
+            local pick = tostring(h.Pickaxe or "None"):gsub(" Pickaxe$", "")
+            c.subLbl.Text = string.format("%s | S:%d M:%d", pick, tonumber(h.CharSpeedLevel) or 1, tonumber(h.CharMineSpeedLevel) or 1)
+            c.stroke.Color = Color3.fromRGB(56, 70, 98)
+
+            local itemData = ItemsMod and ItemsMod.GetItemData and ItemsMod.GetItemData(h.CharName)
+            local imgId = itemData and itemData.ImageId
+            if imgId and tostring(imgId) ~= "" and tostring(imgId) ~= "0" then
+                c.iconImg.Image = "rbxassetid://" .. tostring(imgId):gsub("^rbxassetid://", "")
+                c.slotBadge.Visible = false
+            else
+                c.iconImg.Image = ""
+                c.slotBadge.Visible = true
+            end
+        else
+            c.iconImg.Image = ""
+            c.slotBadge.Visible = true
+            c.nameLbl.Text = "EMPTY"
+            c.nameLbl.TextColor3 = Color3.fromRGB(110, 122, 148)
+            c.lvlLbl.Text = ""
+            c.subLbl.Text = "Slot " .. slotKey
+            c.stroke.Color = Color3.fromRGB(44, 50, 68)
+        end
+    end
+end
+
 function TerminalUI:SetStatus(text, color)
     if self._statusValue then
         self._statusValue.Text = tostring(text)
@@ -751,6 +915,15 @@ end
 
 function TerminalUI:SetTime(text)
     if self._timeLabel then self._timeLabel.Text = "Time : " .. tostring(text) end
+end
+
+function TerminalUI:SetBlackScreen(visible, transparency)
+    if self._blackScreen then
+        self._blackScreen.Visible = visible
+        if transparency ~= nil then
+            self._blackScreen.BackgroundTransparency = transparency
+        end
+    end
 end
 
 function TerminalUI:Destroy()
