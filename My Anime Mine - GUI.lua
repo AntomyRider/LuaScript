@@ -168,8 +168,8 @@ function TerminalUI.new(props)
     local main = Instance.new("Frame")
     main.Name = "MainFrame"
     main.ZIndex = 2
-    main.Size = props.size or UDim2.fromOffset(460, 560)
-    main.Position = props.position or UDim2.new(0.5, -230, 0.5, -280)
+    main.Size = props.size or UDim2.fromOffset(460, 432)
+    main.Position = props.position or UDim2.new(0.5, -230, 0.5, -216)
     main.BackgroundColor3 = Color3.fromRGB(15, 17, 23)
     main.BackgroundTransparency = 0.05
     main.BorderSizePixel = 0
@@ -576,104 +576,47 @@ function TerminalUI.new(props)
     -- =========================================================
     -- แถวที่ 5: TEAM UNITS ใน Slot (M1–M8 แบบ 2x4)
     -- =========================================================
-    local unitsWrap = Instance.new("Frame")
-    unitsWrap.Name = "UnitsGrid"
+     local unitsWrap = Instance.new("Frame")
+    unitsWrap.Name = "UnitsRow"
     unitsWrap.LayoutOrder = 5
-    unitsWrap.Size = UDim2.new(1, 0, 0, 174)
+    unitsWrap.Size = UDim2.new(1, 0, 0, 48)
     unitsWrap.BackgroundTransparency = 1
     unitsWrap.Parent = content
-
     local unitCards = {}
     for i = 1, 8 do
-        local col = (i - 1) % 2
-        local row = math.floor((i - 1) / 2)
-
         local card = Instance.new("Frame")
         card.Name = "Slot_M" .. i
-        card.Size = UDim2.new(0.5, -4, 0, 39)
-        card.Position = UDim2.new(col * 0.5, col == 0 and 0 or 4, 0, row * 45)
+        card.Size = UDim2.new(1 / 8, -5, 1, 0)
+        card.Position = UDim2.new((i - 1) / 8, 2, 0, 0)
         card.BackgroundColor3 = Color3.fromRGB(20, 23, 32)
         card.BorderSizePixel = 0
+        card.ClipsDescendants = true
         card.Parent = unitsWrap
-
         local cc = Instance.new("UICorner")
         cc.CornerRadius = UDim.new(0, 8)
         cc.Parent = card
-
         local cs = Instance.new("UIStroke")
         cs.Color = Color3.fromRGB(44, 50, 68)
-        cs.Thickness = 1
+        cs.Thickness = 1.2
         cs.Parent = card
-
-        local iconBox = Instance.new("Frame")
-        iconBox.Size = UDim2.fromOffset(29, 29)
-        iconBox.Position = UDim2.new(0, 6, 0.5, -14)
-        iconBox.BackgroundColor3 = Color3.fromRGB(28, 33, 46)
-        iconBox.BorderSizePixel = 0
-        iconBox.ClipsDescendants = true
-        iconBox.Parent = card
-
-        local ic = Instance.new("UICorner")
-        ic.CornerRadius = UDim.new(0, 6)
-        ic.Parent = iconBox
-
         local iconImg = Instance.new("ImageLabel")
         iconImg.Size = UDim2.fromScale(1, 1)
         iconImg.BackgroundTransparency = 1
-        iconImg.ScaleType = Enum.ScaleType.Fit
-        iconImg.Parent = iconBox
-
+        iconImg.ScaleType = Enum.ScaleType.Crop
+        iconImg.Parent = card
         local slotBadge = Instance.new("TextLabel")
         slotBadge.Size = UDim2.fromScale(1, 1)
         slotBadge.BackgroundTransparency = 1
         slotBadge.FontFace = self._fontBold
         slotBadge.Text = "M" .. i
-        slotBadge.TextColor3 = Color3.fromRGB(110, 122, 148)
+        slotBadge.TextColor3 = Color3.fromRGB(95, 108, 134)
         slotBadge.TextSize = 11
-        slotBadge.Parent = iconBox
-
-        local nameLbl = Instance.new("TextLabel")
-        nameLbl.Size = UDim2.new(1, -84, 0, 16)
-        nameLbl.Position = UDim2.fromOffset(42, 4)
-        nameLbl.BackgroundTransparency = 1
-        nameLbl.FontFace = self._fontBold
-        nameLbl.Text = "EMPTY"
-        nameLbl.TextColor3 = Color3.fromRGB(110, 122, 148)
-        nameLbl.TextSize = 11
-        nameLbl.TextXAlignment = Enum.TextXAlignment.Left
-        nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
-        nameLbl.Parent = card
-
-        local lvlLbl = Instance.new("TextLabel")
-        lvlLbl.Size = UDim2.fromOffset(38, 16)
-        lvlLbl.Position = UDim2.new(1, -44, 0, 4)
-        lvlLbl.BackgroundTransparency = 1
-        lvlLbl.FontFace = self._fontBold
-        lvlLbl.Text = ""
-        lvlLbl.TextColor3 = Color3.fromRGB(251, 191, 36)
-        lvlLbl.TextSize = 10
-        lvlLbl.TextXAlignment = Enum.TextXAlignment.Right
-        lvlLbl.Parent = card
-
-        local subLbl = Instance.new("TextLabel")
-        subLbl.Size = UDim2.new(1, -48, 0, 14)
-        subLbl.Position = UDim2.fromOffset(42, 20)
-        subLbl.BackgroundTransparency = 1
-        subLbl.FontFace = self._fontRegular
-        subLbl.Text = "Slot M" .. i
-        subLbl.TextColor3 = Color3.fromRGB(130, 145, 175)
-        subLbl.TextSize = 10
-        subLbl.TextXAlignment = Enum.TextXAlignment.Left
-        subLbl.TextTruncate = Enum.TextTruncate.AtEnd
-        subLbl.Parent = card
-
+        slotBadge.Parent = card
         unitCards[i] = {
+            card = card,
             stroke = cs,
             iconImg = iconImg,
             slotBadge = slotBadge,
-            nameLbl = nameLbl,
-            lvlLbl = lvlLbl,
-            subLbl = subLbl,
         }
     end
     self._unitCards = unitCards
@@ -840,45 +783,34 @@ function TerminalUI:SetUnits(holders, maxSlots)
     end
     holders = holders or {}
     maxSlots = tonumber(maxSlots) or 5
-
     for i = 1, 8 do
         local c = self._unitCards[i]
-        local slotKey = "M" .. i
-        local h = holders[slotKey]
-
+        local h = holders["M" .. i]
         if i > maxSlots then
             c.iconImg.Image = ""
+            c.slotBadge.Text = "🔒"
             c.slotBadge.Visible = true
-            c.nameLbl.Text = "LOCKED"
-            c.nameLbl.TextColor3 = Color3.fromRGB(90, 98, 120)
-            c.lvlLbl.Text = ""
-            c.subLbl.Text = "Slot " .. slotKey
-            c.stroke.Color = Color3.fromRGB(34, 38, 52)
+            c.card.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
+            c.stroke.Color = Color3.fromRGB(32, 36, 48)
         elseif type(h) == "table" and h.CharName and h.CharName ~= "" then
-            c.nameLbl.Text = tostring(h.CharName)
-            c.nameLbl.TextColor3 = Color3.fromRGB(238, 242, 250)
-            c.lvlLbl.Text = "Lv." .. tostring(h.CharLevel or 1)
-
-            local pick = tostring(h.Pickaxe or "None"):gsub(" Pickaxe$", "")
-            c.subLbl.Text = string.format("%s | S:%d M:%d", pick, tonumber(h.CharSpeedLevel) or 1, tonumber(h.CharMineSpeedLevel) or 1)
-            c.stroke.Color = Color3.fromRGB(56, 70, 98)
-
             local itemData = ItemsMod and ItemsMod.GetItemData and ItemsMod.GetItemData(h.CharName)
             local imgId = itemData and itemData.ImageId
+            local accent = itemData and itemData.Rarity and itemData.Rarity.Accent
+            c.card.BackgroundColor3 = Color3.fromRGB(24, 28, 40)
+            c.stroke.Color = typeof(accent) == "Color3" and accent or Color3.fromRGB(56, 70, 98)
             if imgId and tostring(imgId) ~= "" and tostring(imgId) ~= "0" then
                 c.iconImg.Image = "rbxassetid://" .. tostring(imgId):gsub("^rbxassetid://", "")
                 c.slotBadge.Visible = false
             else
                 c.iconImg.Image = ""
+                c.slotBadge.Text = "M" .. i
                 c.slotBadge.Visible = true
             end
         else
             c.iconImg.Image = ""
+            c.slotBadge.Text = "M" .. i
             c.slotBadge.Visible = true
-            c.nameLbl.Text = "EMPTY"
-            c.nameLbl.TextColor3 = Color3.fromRGB(110, 122, 148)
-            c.lvlLbl.Text = ""
-            c.subLbl.Text = "Slot " .. slotKey
+            c.card.BackgroundColor3 = Color3.fromRGB(20, 23, 32)
             c.stroke.Color = Color3.fromRGB(44, 50, 68)
         end
     end
