@@ -2,7 +2,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
-local CoreGui = game:GetService("CoreGui")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -37,6 +36,24 @@ local function applyLucideIcon(imgLabel, iconName, color)
         return true
     end
     return false
+end
+
+local function getSafeGuiParent()
+    if type(gethui) == "function" then
+        local ok, hui = pcall(gethui)
+        if ok and hui then
+            return hui
+        end
+    end
+    local okCore, core = pcall(function()
+        local cg = game:GetService("CoreGui")
+        cg:FindFirstChild("__test")
+        return cg
+    end)
+    if okCore and core then
+        return core
+    end
+    return LocalPlayer:WaitForChild("PlayerGui")
 end
 
 local TerminalUI = {}
@@ -116,7 +133,7 @@ function TerminalUI.new(props)
     self._fontBold = loadMonoFont(props.fontFace, Enum.FontWeight.Bold)
 
     local guiName = props.name or "TerminalHubUI"
-    local parentGui = (gethui and gethui()) or CoreGui
+    local parentGui = getSafeGuiParent()
     local old = parentGui:FindFirstChild(guiName)
     if old then
         old:Destroy()
@@ -127,9 +144,7 @@ function TerminalUI.new(props)
     gui.Name = guiName
     gui.ResetOnSpawn = false
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    if not pcall(function() gui.Parent = parentGui end) then
-        gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
-    end
+    gui.Parent = parentGui
     self._gui = gui
 
     -- กรอบหลัก (Main Frame)
@@ -238,7 +253,6 @@ function TerminalUI.new(props)
     zoneGrid.BackgroundTransparency = 1
     zoneGrid.Parent = content
 
-    -- ฝั่งซ้ายสำหรับกล่อง 1-7 และ 8-14
     local leftGrid = Instance.new("Frame")
     leftGrid.Name = "LeftGrid"
     leftGrid.Size = UDim2.new(1, -78, 1, 0)
@@ -267,7 +281,6 @@ function TerminalUI.new(props)
         stroke.Thickness = 1.1
         stroke.Parent = cell
 
-        -- แท่ง Fill 3D ด้านในกล่อง (วิ่งจากล่างขึ้นบน)
         local fill = Instance.new("Frame")
         fill.Name = "Fill"
         fill.AnchorPoint = Vector2.new(0, 1)
@@ -287,7 +300,6 @@ function TerminalUI.new(props)
         })
         fillGrad.Parent = fill
 
-        -- แถบเงามันด้านบนของกล่อง 3D
         local gloss = Instance.new("Frame")
         gloss.Size = UDim2.new(1, -4, 0.35, 0)
         gloss.Position = UDim2.fromOffset(2, 2)
@@ -300,7 +312,6 @@ function TerminalUI.new(props)
         gc.CornerRadius = UDim.new(0, 4)
         gc.Parent = gloss
 
-        -- เลขโซนตรงกลางกล่อง
         local numLabel = Instance.new("TextLabel")
         numLabel.Size = UDim2.fromScale(1, 1)
         numLabel.BackgroundTransparency = 1
@@ -324,7 +335,6 @@ function TerminalUI.new(props)
         }
     end
 
-    -- สร้างกล่อง 1–7 (แถวบน) และ 8–14 (แถวล่าง)
     local rowTop = Instance.new("Frame")
     rowTop.Size = UDim2.new(1, 0, 0, 35)
     rowTop.Position = UDim2.new(0, 0, 0, 0)
@@ -345,7 +355,6 @@ function TerminalUI.new(props)
         createZoneCell(rowBot, col + 8, cellPos, cellSize, 14)
     end
 
-    -- สร้างกล่อง 15 (ใหญ่ ครอบ 2 แถวฝั่งขวา)
     createZoneCell(
         zoneGrid,
         15,
@@ -662,7 +671,6 @@ function TerminalUI:SetZoneProgress(p)
         local b = self._zoneBoxes[i]
         if b then
             if i <= doneZone then
-                -- โซนที่ปลดแล้ว: เขียว 3D เต็มกล่อง
                 b.fillGrad.Color = ColorSequence.new({
                     ColorSequenceKeypoint.new(0.0, shadeColor(greenCol, 1.25)),
                     ColorSequenceKeypoint.new(0.5, greenCol),
@@ -674,7 +682,6 @@ function TerminalUI:SetZoneProgress(p)
                     Size = UDim2.fromScale(1, 1),
                 }):Play()
             elseif i == doneZone + 1 then
-                -- โซนที่กำลังปลดอยู่: Progress 3D วิ่งจากล่างขึ้นบน ไล่สีแดง -> เขียว
                 b.fillGrad.Color = ColorSequence.new({
                     ColorSequenceKeypoint.new(0.0, shadeColor(activeCol, 1.25)),
                     ColorSequenceKeypoint.new(0.5, activeCol),
@@ -686,7 +693,6 @@ function TerminalUI:SetZoneProgress(p)
                     Size = UDim2.fromScale(1, pct),
                 }):Play()
             else
-                -- โซนที่ยังล็อกอยู่
                 b.stroke.Color = Color3.fromRGB(44, 50, 68)
                 b.label.TextColor3 = Color3.fromRGB(95, 108, 134)
                 TweenService:Create(b.fill, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -739,4 +745,5 @@ function TerminalUI:Destroy()
         self._gui:Destroy()
     end
 end
+
 return TerminalUI
