@@ -739,3 +739,4 @@ function TerminalUI:Destroy()
         self._gui:Destroy()
     end
 end
+return TerminalUI
