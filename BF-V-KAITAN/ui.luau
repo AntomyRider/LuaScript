@@ -4,9 +4,12 @@ local UserInputService = game:GetService("UserInputService")
 local Rep = game:GetService("ReplicatedStorage")
 
 local Player = Players.LocalPlayer
-local ItemReplicationService = require(Rep:WaitForChild("ItemReplicationService"))
-local ItemConfig = require(Rep:WaitForChild("ItemConfig"))
-local Keys = require(Rep.ItemReplicationService.KEYS)
+local ItemReplicationService, ItemConfig, Keys
+setthreadidentity(2)
+ItemReplicationService = require(Rep:WaitForChild("ItemReplicationService"))
+ItemConfig = require(Rep:WaitForChild("ItemConfig"))
+Keys = require(Rep.ItemReplicationService.KEYS)
+setthreadidentity(8)
 
 local WorldMap = {
     [2753915549] = "Main",
@@ -508,7 +511,9 @@ local OtherChecks = { "Valkyrie Helm", "Mirror Fractal" }
 local StartClock = os.clock()
 
 task.spawn(function()
+    setthreadidentity(8)
     while ScreenGui.Parent do
+        setthreadidentity(8)
         UI.STATUS["Time"].Text = FormatTime(os.clock() - StartClock)
         UI.STATUS["World"].Text = WorldMap[game.PlaceId] or "-"
 
@@ -526,6 +531,7 @@ task.spawn(function()
         UI.PROFILE["Race"].Text = GetRaceText()
 
         local Inv, Mas = FetchInventorySnapshot()
+        setthreadidentity(8)
 
         for Name, Entry in pairs(UI.MELEE) do
             local Owned = HasItem(Inv, Mas, Name)
