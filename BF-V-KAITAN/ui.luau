@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 local Rep = game:GetService("ReplicatedStorage")
 
 local Player = Players.LocalPlayer
@@ -167,14 +168,18 @@ local function FetchInventorySnapshot()
 end
 
 -- ================= MAIN SHELL =================
-pcall(function()
-    local OldCore = game:GetService("CoreGui"):FindFirstChild("GridUI")
-    if OldCore then OldCore:Destroy() end
-end)
-
 local PlayerGui = Player:WaitForChild("PlayerGui")
-local Old = PlayerGui:FindFirstChild("GridUI")
-if Old then Old:Destroy() end
+local Containers = { PlayerGui }
+pcall(function() table.insert(Containers, game:GetService("CoreGui")) end)
+if gethui then pcall(function() table.insert(Containers, gethui()) end) end
+
+for _, Container in ipairs(Containers) do
+    for _, Child in ipairs(Container:GetChildren()) do
+        if Child.Name == "GridUI" then
+            Child:Destroy()
+        end
+    end
+end
 
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "GridUI"
@@ -466,11 +471,9 @@ end
 UI.STATUS["Task"].TextColor3 = Theme.Green
 
 -- ================= KEYBIND: CTRL + ALT (ซ้าย/ขวา) HIDE/SHOW UI =================
-local CtrlKeys = { [Enum.KeyCode.LeftControl] = true, [Enum.KeyCode.RightControl] = true }
-local AltKeys  = { [Enum.KeyCode.LeftAlt] = true,     [Enum.KeyCode.RightAlt] = true }
-local Held = {}
 local Visible = true
-local ComboTriggered = false
+local WasComboDown = false
+local LastToggle = 0
 
 local function ApplyVisible(state)
     Visible = state == true
@@ -479,48 +482,49 @@ local function ApplyVisible(state)
     Main.Visible = Visible
 end
 
-local function HasCtrl()
-    return Held[Enum.KeyCode.LeftControl] or Held[Enum.KeyCode.RightControl]
-        or UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+local function IsCtrlDown()
+    return UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
         or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
 end
 
-local function HasAlt()
-    return Held[Enum.KeyCode.LeftAlt] or Held[Enum.KeyCode.RightAlt]
-        or UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt)
+local function IsAltDown()
+    return UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt)
         or UserInputService:IsKeyDown(Enum.KeyCode.RightAlt)
 end
 
+local function TryToggle()
+    local Now = os.clock()
+    if Now - LastToggle < 0.25 then return end
+    LastToggle = Now
+    ApplyVisible(not Visible)
+end
+
+local KeyConn = RunService.RenderStepped:Connect(function()
+    local ComboDown = IsCtrlDown() and IsAltDown()
+    if ComboDown and not WasComboDown then
+        TryToggle()
+    end
+    WasComboDown = ComboDown
+end)
+
 local InputBeganConn = UserInputService.InputBegan:Connect(function(input)
     local Code = input.KeyCode
-    if CtrlKeys[Code] or AltKeys[Code] then
-        Held[Code] = true
-        if not ComboTriggered and HasCtrl() and HasAlt() then
-            ComboTriggered = true
-            ApplyVisible(not Visible)
+    if Code == Enum.KeyCode.LeftControl or Code == Enum.KeyCode.RightControl then
+        if IsAltDown() then
+            WasComboDown = true
+            TryToggle()
+        end
+    elseif Code == Enum.KeyCode.LeftAlt or Code == Enum.KeyCode.RightAlt then
+        if IsCtrlDown() then
+            WasComboDown = true
+            TryToggle()
         end
     end
-end)
-
-local InputEndedConn = UserInputService.InputEnded:Connect(function(input)
-    local Code = input.KeyCode
-    if CtrlKeys[Code] or AltKeys[Code] then
-        Held[Code] = false
-        if not (HasCtrl() and HasAlt()) then
-            ComboTriggered = false
-        end
-    end
-end)
-
-local FocusConn = UserInputService.WindowFocusReleased:Connect(function()
-    table.clear(Held)
-    ComboTriggered = false
 end)
 
 ScreenGui.Destroying:Connect(function()
+    KeyConn:Disconnect()
     InputBeganConn:Disconnect()
-    InputEndedConn:Disconnect()
-    FocusConn:Disconnect()
 end)
 
 -- ================= PUBLIC API (รับ Task จากโค้ดหลัก) =================
