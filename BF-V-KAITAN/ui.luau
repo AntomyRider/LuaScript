@@ -1,7 +1,6 @@
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
 local Rep = game:GetService("ReplicatedStorage")
 
 local Player = Players.LocalPlayer
@@ -169,6 +168,8 @@ end
 
 -- ================= MAIN SHELL =================
 local PlayerGui = Player:WaitForChild("PlayerGui")
+local GuiParent = (gethui and gethui()) or PlayerGui
+
 local Containers = { PlayerGui }
 pcall(function() table.insert(Containers, game:GetService("CoreGui")) end)
 if gethui then pcall(function() table.insert(Containers, gethui()) end) end
@@ -188,14 +189,13 @@ ScreenGui.IgnoreGuiInset = true
 ScreenGui.AutoLocalize = false
 ScreenGui.DisplayOrder = 999999
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-ScreenGui.Parent = PlayerGui
+ScreenGui.Parent = GuiParent
 
--- ฉากดำเต็มจอ 80%
 local Backdrop = Instance.new("Frame")
 Backdrop.Name = "Backdrop"
 Backdrop.Size = UDim2.fromScale(1, 1)
 Backdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-Backdrop.BackgroundTransparency = 0.2 -- ดำ 80% (โปร่งใส 20%)
+Backdrop.BackgroundTransparency = 0.2
 Backdrop.BorderSizePixel = 0
 Backdrop.ZIndex = 1
 Backdrop.Parent = ScreenGui
@@ -470,64 +470,27 @@ for _, cfg in ipairs(CardsConfig) do
 end
 UI.STATUS["Task"].TextColor3 = Theme.Green
 
--- ================= KEYBIND: CTRL + ALT (ซ้าย/ขวา) HIDE/SHOW UI =================
+-- ================= KEYBIND: RIGHT CTRL HIDE/SHOW UI =================
+local TOGGLE_KEY = Enum.KeyCode.RightControl
 local Visible = true
-local WasComboDown = false
-local LastToggle = 0
 
 local function ApplyVisible(state)
     Visible = state == true
-    ScreenGui.Enabled = Visible
     Backdrop.Visible = Visible
     Main.Visible = Visible
 end
 
-local function IsCtrlDown()
-    return UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
-        or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
-end
-
-local function IsAltDown()
-    return UserInputService:IsKeyDown(Enum.KeyCode.LeftAlt)
-        or UserInputService:IsKeyDown(Enum.KeyCode.RightAlt)
-end
-
-local function TryToggle()
-    local Now = os.clock()
-    if Now - LastToggle < 0.25 then return end
-    LastToggle = Now
-    ApplyVisible(not Visible)
-end
-
-local KeyConn = RunService.RenderStepped:Connect(function()
-    local ComboDown = IsCtrlDown() and IsAltDown()
-    if ComboDown and not WasComboDown then
-        TryToggle()
-    end
-    WasComboDown = ComboDown
-end)
-
 local InputBeganConn = UserInputService.InputBegan:Connect(function(input)
-    local Code = input.KeyCode
-    if Code == Enum.KeyCode.LeftControl or Code == Enum.KeyCode.RightControl then
-        if IsAltDown() then
-            WasComboDown = true
-            TryToggle()
-        end
-    elseif Code == Enum.KeyCode.LeftAlt or Code == Enum.KeyCode.RightAlt then
-        if IsCtrlDown() then
-            WasComboDown = true
-            TryToggle()
-        end
+    if input.KeyCode == TOGGLE_KEY then
+        ApplyVisible(not Visible)
     end
 end)
 
 ScreenGui.Destroying:Connect(function()
-    KeyConn:Disconnect()
     InputBeganConn:Disconnect()
 end)
 
--- ================= PUBLIC API (รับ Task จากโค้ดหลัก) =================
+-- ================= PUBLIC API =================
 function UI.SetTask(text)
     UI.STATUS["Task"].Text = tostring(text or "Idle")
 end
