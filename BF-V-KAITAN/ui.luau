@@ -76,12 +76,13 @@ local Theme = {
 }
 
 local Metrics = {
-    RowHeight = 20,
-    RowGap    = 2,
-    TextSize  = 12,
-    TitleSize = 12,
-    TitleH    = 26,
-    CheckSize = 14,
+	RowHeight = 20,
+	RowGap    = 2,
+	TextSize  = 12,
+	TitleSize = 12,
+	TitleH    = 26,
+	CheckSize = 14,
+	CheckPadding = 3,
 }
 
 local function AddStroke(parent, color)
@@ -263,14 +264,14 @@ local RightCol = CreateColumn(232)
 
 -- ================= REUSABLE CARD BUILDER =================
 local function SetCheck(entry, owned, subText, subGreen)
-    entry.Label.TextColor3 = owned and Theme.Text or Theme.Muted
-    entry.Box.BackgroundColor3 = owned and Theme.CheckBg or Theme.TileBg
-    entry.Stroke.Color = owned and Theme.Green or Theme.Border
-    entry.Mark.Visible = owned
-    if entry.Sub then
-        entry.Sub.Text = owned and tostring(subText or "") or ""
-        entry.Sub.TextColor3 = subGreen and Theme.Green or Theme.Muted
-    end
+	entry.Label.TextColor3 = owned and Theme.Text or Theme.Muted
+	entry.Box.BackgroundColor3 = Theme.TileBg
+	entry.Stroke.Color = owned and Theme.Green or Theme.Border
+	entry.Mark.Visible = owned
+	if entry.Sub then
+		entry.Sub.Text = owned and tostring(subText or "") or ""
+		entry.Sub.TextColor3 = subGreen and Theme.Green or Theme.Muted
+	end
 end
 
 local function CreateListCard(cfg)
@@ -373,25 +374,23 @@ local function CreateListCard(cfg)
                 Sub.Parent = Row
             end
 
-            local CheckBox = Instance.new("Frame")
-            CheckBox.Size = UDim2.fromOffset(Metrics.CheckSize, Metrics.CheckSize)
-            CheckBox.AnchorPoint = Vector2.new(1, 0.5)
-            CheckBox.Position = UDim2.new(1, 0, 0.5, 0)
-            CheckBox.BackgroundColor3 = Theme.TileBg
-            CheckBox.BorderSizePixel = 0
-            CheckBox.Parent = Row
+			local CheckBox = Instance.new("Frame")
+			CheckBox.Size = UDim2.fromOffset(Metrics.CheckSize, Metrics.CheckSize)
+			CheckBox.AnchorPoint = Vector2.new(1, 0.5)
+			CheckBox.Position = UDim2.new(1, 0, 0.5, 0)
+			CheckBox.BackgroundColor3 = Theme.TileBg
+			CheckBox.BorderSizePixel = 0
+			CheckBox.Parent = Row
 
-            local CheckStroke = AddStroke(CheckBox, Theme.Border)
+			local CheckStroke = AddStroke(CheckBox, Theme.Border)
 
-            local Mark = Instance.new("TextLabel")
-            Mark.Size = UDim2.fromScale(1, 1)
-            Mark.BackgroundTransparency = 1
-            Mark.Text = "✓"
-            Mark.TextColor3 = Theme.Green
-            Mark.TextSize = 11
-            Mark.FontFace = FontMedium
-            Mark.Visible = false
-            Mark.Parent = CheckBox
+			local Mark = Instance.new("Frame")
+			Mark.Size = UDim2.new(1, -Metrics.CheckPadding * 2, 1, -Metrics.CheckPadding * 2)
+			Mark.Position = UDim2.fromOffset(Metrics.CheckPadding, Metrics.CheckPadding)
+			Mark.BackgroundColor3 = Theme.Green
+			Mark.BorderSizePixel = 0
+			Mark.Visible = false
+			Mark.Parent = CheckBox
 
             Refs[Name] = { Label = Lbl, Box = CheckBox, Stroke = CheckStroke, Mark = Mark, Sub = Sub }
         else
