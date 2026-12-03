@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 local Rep = game:GetService("ReplicatedStorage")
 
 local Player = Players.LocalPlayer
@@ -10,6 +11,11 @@ ItemReplicationService = require(Rep:WaitForChild("ItemReplicationService"))
 ItemConfig = require(Rep:WaitForChild("ItemConfig"))
 Keys = require(Rep.ItemReplicationService.KEYS)
 setthreadidentity(8)
+
+local Remotes = Rep:FindFirstChild("Remotes")
+local CommF = Remotes and Remotes:FindFirstChild("CommF_")
+
+local MAX_LEVEL = 2800 -- ปรับเป็น 3000 ได้หากนับรวม Secret Levels
 
 local WorldMap = {
     [2753915549] = "Main",
@@ -76,13 +82,17 @@ local Theme = {
 }
 
 local Metrics = {
-	RowHeight = 20,
-	RowGap    = 2,
-	TextSize  = 12,
-	TitleSize = 12,
-	TitleH    = 26,
-	CheckSize = 14,
-	CheckPadding = 3,
+    RowHeight    = 20,
+    RowGap       = 2,
+    TextSize     = 12,
+    TitleSize    = 12,
+    TitleH       = 26,
+    CheckSize    = 14,
+    CheckPadding = 3,
+    BarSectionH  = 30,
+    BarHeight    = 12,
+    BarSegments  = 28,
+    TaskBarH     = 28,
 }
 
 local function AddStroke(parent, color)
@@ -170,6 +180,51 @@ local function FetchInventorySnapshot()
     return Inv, Mas
 end
 
+local QuestDone = {
+    ["Quest Main"]    = false,
+    ["Quest Bartilo"] = false,
+    ["Pull Lever"]    = false,
+}
+
+local function RefreshQuestStates(worldName, inv, mas)
+    if not CommF then
+        Remotes = Rep:FindFirstChild("Remotes")
+        CommF = Remotes and Remotes:FindFirstChild("CommF_")
+    end
+
+    -- 1) Quest Main (Unlock Second Sea / Dressrosa)
+    if not QuestDone["Quest Main"] then
+        if worldName == "Dressrosa" or worldName == "Zou" then
+            QuestDone["Quest Main"] = true
+        elseif CommF then
+            local ok, res = pcall(CommF.InvokeServer, CommF, "DressrosaQuestProgress")
+            if ok and type(res) == "table" and (res.Dressrosa == true or res.KilledIceBoss == true) then
+                QuestDone["Quest Main"] = true
+            end
+        end
+    end
+
+    -- 2) Quest Bartilo
+    if not QuestDone["Quest Bartilo"] then
+        if worldName == "Zou" or HasItem(inv, mas, "Warrior Helmet") then
+            QuestDone["Quest Bartilo"] = true
+        elseif CommF then
+            local ok, res = pcall(CommF.InvokeServer, CommF, "BartiloQuestProgress", "Bartilo")
+            if ok and res == 3 then
+                QuestDone["Quest Bartilo"] = true
+            end
+        end
+    end
+
+    -- 3) Pull Lever (Temple of Time / Race V4)
+    if not QuestDone["Pull Lever"] and CommF then
+        local ok, res = pcall(CommF.InvokeServer, CommF, "CheckTempleDoor")
+        if ok and res == true then
+            QuestDone["Pull Lever"] = true
+        end
+    end
+end
+
 -- ================= MAIN SHELL =================
 local PlayerGui = Player:WaitForChild("PlayerGui")
 local GuiParent = (gethui and gethui()) or PlayerGui
@@ -204,9 +259,12 @@ Backdrop.BorderSizePixel = 0
 Backdrop.ZIndex = 1
 Backdrop.Parent = ScreenGui
 
+local ColTopY = 8 + Metrics.BarSectionH + 8 + Metrics.TaskBarH + 8
+local MainHeight = 42 + ColTopY + 420 + 8
+
 local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(456, 478)
-Main.Position = UDim2.new(0.5, -228, 0.5, -239)
+Main.Size = UDim2.fromOffset(456, MainHeight)
+Main.Position = UDim2.new(0.5, -228, 0.5, -math.floor(MainHeight / 2))
 Main.BackgroundColor3 = Theme.MainBg
 Main.BorderSizePixel = 0
 Main.ZIndex = 2
@@ -221,7 +279,7 @@ Header.BorderSizePixel = 0
 Header.Parent = Main
 
 local HeaderTitle = Instance.new("TextLabel")
-HeaderTitle.Size = UDim2.new(1, -20, 1, 0)
+HeaderTitle.Size = UDim2.new(0.6, -10, 1, 0)
 HeaderTitle.Position = UDim2.fromOffset(10, 0)
 HeaderTitle.BackgroundTransparency = 1
 HeaderTitle.Text = "TERMINAL HUB | BLOX FRUITS"
@@ -231,6 +289,19 @@ HeaderTitle.FontFace = FontMedium
 HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left
 HeaderTitle.Parent = Header
 
+local HeaderMeta = Instance.new("TextLabel")
+HeaderMeta.Name = "HeaderMeta"
+HeaderMeta.Size = UDim2.new(0.45, -10, 1, 0)
+HeaderMeta.Position = UDim2.new(0.55, 0, 0, 0)
+HeaderMeta.BackgroundTransparency = 1
+HeaderMeta.RichText = true
+HeaderMeta.Text = string.format('<font color="#919191">( %s )</font> <font color="#E1E1E1">00:00:00</font>', WorldMap[game.PlaceId] or "-")
+HeaderMeta.TextColor3 = Theme.Text
+HeaderMeta.TextSize = 12
+HeaderMeta.FontFace = FontMedium
+HeaderMeta.TextXAlignment = Enum.TextXAlignment.Right
+HeaderMeta.Parent = Header
+
 local HeaderBorder = Instance.new("Frame")
 HeaderBorder.Size = UDim2.new(1, 0, 0, 1)
 HeaderBorder.Position = UDim2.new(0, 0, 1, -1)
@@ -238,17 +309,168 @@ HeaderBorder.BackgroundColor3 = Theme.Border
 HeaderBorder.BorderSizePixel = 0
 HeaderBorder.Parent = Header
 
--- Content (2 Columns)
+-- Content
 local Content = Instance.new("Frame")
 Content.Position = UDim2.new(0, 0, 0, 42)
 Content.Size = UDim2.new(1, 0, 1, -42)
 Content.BackgroundTransparency = 1
 Content.Parent = Main
 
+-- ================= MINECRAFT-STYLE LEVEL PROGRESS BAR =================
+local LevelSection = Instance.new("Frame")
+LevelSection.Name = "LevelProgressSection"
+LevelSection.Position = UDim2.fromOffset(8, 8)
+LevelSection.Size = UDim2.fromOffset(440, Metrics.BarSectionH)
+LevelSection.BackgroundTransparency = 1
+LevelSection.Parent = Content
+
+local LevelLeftLbl = Instance.new("TextLabel")
+LevelLeftLbl.Size = UDim2.new(0.5, 0, 0, 14)
+LevelLeftLbl.Position = UDim2.fromOffset(2, 0)
+LevelLeftLbl.BackgroundTransparency = 1
+LevelLeftLbl.RichText = true
+LevelLeftLbl.Text = '<font color="#919191">LEVEL</font> <font color="#4ADE80">0</font>'
+LevelLeftLbl.TextColor3 = Theme.Text
+LevelLeftLbl.TextSize = 11
+LevelLeftLbl.FontFace = FontMedium
+LevelLeftLbl.TextXAlignment = Enum.TextXAlignment.Left
+LevelLeftLbl.Parent = LevelSection
+
+local LevelRightLbl = Instance.new("TextLabel")
+LevelRightLbl.Size = UDim2.new(0.5, -2, 0, 14)
+LevelRightLbl.Position = UDim2.new(0.5, 0, 0, 0)
+LevelRightLbl.BackgroundTransparency = 1
+LevelRightLbl.Text = string.format("0 / %s (0.0%%)", FormatNum(MAX_LEVEL))
+LevelRightLbl.TextColor3 = Theme.Muted
+LevelRightLbl.TextSize = 11
+LevelRightLbl.FontFace = FontRegular
+LevelRightLbl.TextXAlignment = Enum.TextXAlignment.Right
+LevelRightLbl.Parent = LevelSection
+
+local BarTrack = Instance.new("Frame")
+BarTrack.Name = "LevelBarTrack"
+BarTrack.Position = UDim2.fromOffset(0, 18)
+BarTrack.Size = UDim2.new(1, 0, 0, Metrics.BarHeight)
+BarTrack.BackgroundColor3 = Theme.TileBg
+BarTrack.BorderSizePixel = 0
+BarTrack.ClipsDescendants = true
+BarTrack.Parent = LevelSection
+
+local TrackCorner = Instance.new("UICorner")
+TrackCorner.CornerRadius = UDim.new(1, 0)
+TrackCorner.Parent = BarTrack
+
+local TrackStroke = AddStroke(BarTrack, Theme.Border)
+TrackStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+local BarFill = Instance.new("Frame")
+BarFill.Name = "Fill"
+BarFill.Size = UDim2.new(0, 0, 1, 0)
+BarFill.BackgroundColor3 = Theme.Green
+BarFill.BorderSizePixel = 0
+BarFill.Visible = false
+BarFill.ZIndex = 1
+BarFill.Parent = BarTrack
+
+local FillCorner = Instance.new("UICorner")
+FillCorner.CornerRadius = UDim.new(1, 0)
+FillCorner.Parent = BarFill
+
+local FillGrad = Instance.new("UIGradient")
+FillGrad.Rotation = 90
+FillGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(115, 242, 160)),
+    ColorSequenceKeypoint.new(0.5, Theme.Green),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(45, 185, 100)),
+})
+FillGrad.Parent = BarFill
+
+local DividerLayer = Instance.new("Frame")
+DividerLayer.Name = "Dividers"
+DividerLayer.Size = UDim2.fromScale(1, 1)
+DividerLayer.BackgroundTransparency = 1
+DividerLayer.ZIndex = 2
+DividerLayer.Parent = BarTrack
+
+for i = 1, Metrics.BarSegments - 1 do
+    local Line = Instance.new("Frame")
+    Line.Name = "Tick_" .. i
+    Line.Size = UDim2.new(0, 1, 1, 0)
+    Line.Position = UDim2.new(i / Metrics.BarSegments, 0, 0, 0)
+    Line.BackgroundColor3 = Theme.Border
+    Line.BorderSizePixel = 0
+    Line.Parent = DividerLayer
+end
+
+local LastLevelPct = -1
+local ActiveBarTween = nil
+local function UpdateLevelBar(level, maxLevel)
+    local lv = math.max(0, tonumber(level) or 0)
+    local cap = math.max(1, tonumber(maxLevel) or MAX_LEVEL)
+    local pct = math.clamp(lv / cap, 0, 1)
+
+    LevelLeftLbl.Text = string.format('<font color="#919191">LEVEL</font> <font color="#4ADE80">%s</font>', FormatNum(lv))
+    LevelRightLbl.Text = string.format("%s / %s (%.1f%%)", FormatNum(lv), FormatNum(cap), pct * 100)
+
+    if math.abs(pct - LastLevelPct) > 0.0001 then
+        LastLevelPct = pct
+        BarFill.Visible = pct > 0
+        if ActiveBarTween then ActiveBarTween:Cancel() end
+        ActiveBarTween = TweenService:Create(
+            BarFill,
+            TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { Size = UDim2.new(pct, 0, 1, 0) }
+        )
+        ActiveBarTween:Play()
+    end
+end
+
+-- ================= FULL-WIDTH TASK BAR =================
+local TaskBar = Instance.new("Frame")
+TaskBar.Name = "TaskBar"
+TaskBar.Position = UDim2.fromOffset(8, 8 + Metrics.BarSectionH + 8)
+TaskBar.Size = UDim2.fromOffset(440, Metrics.TaskBarH)
+TaskBar.BackgroundColor3 = Theme.CardBg
+TaskBar.BorderSizePixel = 0
+TaskBar.Parent = Content
+AddStroke(TaskBar)
+
+local TaskTag = Instance.new("TextLabel")
+TaskTag.Size = UDim2.new(0, 36, 1, 0)
+TaskTag.Position = UDim2.fromOffset(10, 0)
+TaskTag.BackgroundTransparency = 1
+TaskTag.Text = "TASK"
+TaskTag.TextColor3 = Theme.Muted
+TaskTag.TextSize = 11
+TaskTag.FontFace = FontMedium
+TaskTag.TextXAlignment = Enum.TextXAlignment.Left
+TaskTag.Parent = TaskBar
+
+local TaskSep = Instance.new("Frame")
+TaskSep.Size = UDim2.fromOffset(1, 12)
+TaskSep.Position = UDim2.new(0, 48, 0.5, -6)
+TaskSep.BackgroundColor3 = Theme.Border
+TaskSep.BorderSizePixel = 0
+TaskSep.Parent = TaskBar
+
+local TaskValue = Instance.new("TextLabel")
+TaskValue.Name = "TaskValue"
+TaskValue.Size = UDim2.new(1, -66, 1, 0)
+TaskValue.Position = UDim2.fromOffset(56, 0)
+TaskValue.BackgroundTransparency = 1
+TaskValue.Text = "Idle"
+TaskValue.TextColor3 = Theme.Green
+TaskValue.TextSize = Metrics.TextSize
+TaskValue.FontFace = FontMedium
+TaskValue.TextXAlignment = Enum.TextXAlignment.Left
+TaskValue.TextTruncate = Enum.TextTruncate.AtEnd
+TaskValue.Parent = TaskBar
+
+-- Content (2 Columns below Task Bar)
 local function CreateColumn(xOffset)
     local Col = Instance.new("Frame")
     Col.Size = UDim2.fromOffset(216, 420)
-    Col.Position = UDim2.fromOffset(xOffset, 8)
+    Col.Position = UDim2.fromOffset(xOffset, ColTopY)
     Col.BackgroundTransparency = 1
     Col.Parent = Content
 
@@ -264,14 +486,14 @@ local RightCol = CreateColumn(232)
 
 -- ================= REUSABLE CARD BUILDER =================
 local function SetCheck(entry, owned, subText, subGreen)
-	entry.Label.TextColor3 = owned and Theme.Text or Theme.Muted
-	entry.Box.BackgroundColor3 = Theme.TileBg
-	entry.Stroke.Color = owned and Theme.Green or Theme.Border
-	entry.Mark.Visible = owned
-	if entry.Sub then
-		entry.Sub.Text = owned and tostring(subText or "") or ""
-		entry.Sub.TextColor3 = subGreen and Theme.Green or Theme.Muted
-	end
+    entry.Label.TextColor3 = owned and Theme.Text or Theme.Muted
+    entry.Box.BackgroundColor3 = Theme.TileBg
+    entry.Stroke.Color = owned and Theme.Green or Theme.Border
+    entry.Mark.Visible = owned
+    if entry.Sub then
+        entry.Sub.Text = owned and tostring(subText or "") or ""
+        entry.Sub.TextColor3 = subGreen and Theme.Green or Theme.Muted
+    end
 end
 
 local function CreateListCard(cfg)
@@ -374,23 +596,23 @@ local function CreateListCard(cfg)
                 Sub.Parent = Row
             end
 
-			local CheckBox = Instance.new("Frame")
-			CheckBox.Size = UDim2.fromOffset(Metrics.CheckSize, Metrics.CheckSize)
-			CheckBox.AnchorPoint = Vector2.new(1, 0.5)
-			CheckBox.Position = UDim2.new(1, 0, 0.5, 0)
-			CheckBox.BackgroundColor3 = Theme.TileBg
-			CheckBox.BorderSizePixel = 0
-			CheckBox.Parent = Row
+            local CheckBox = Instance.new("Frame")
+            CheckBox.Size = UDim2.fromOffset(Metrics.CheckSize, Metrics.CheckSize)
+            CheckBox.AnchorPoint = Vector2.new(1, 0.5)
+            CheckBox.Position = UDim2.new(1, 0, 0.5, 0)
+            CheckBox.BackgroundColor3 = Theme.TileBg
+            CheckBox.BorderSizePixel = 0
+            CheckBox.Parent = Row
 
-			local CheckStroke = AddStroke(CheckBox, Theme.Border)
+            local CheckStroke = AddStroke(CheckBox, Theme.Border)
 
-			local Mark = Instance.new("Frame")
-			Mark.Size = UDim2.new(1, -Metrics.CheckPadding * 2, 1, -Metrics.CheckPadding * 2)
-			Mark.Position = UDim2.fromOffset(Metrics.CheckPadding, Metrics.CheckPadding)
-			Mark.BackgroundColor3 = Theme.Green
-			Mark.BorderSizePixel = 0
-			Mark.Visible = false
-			Mark.Parent = CheckBox
+            local Mark = Instance.new("Frame")
+            Mark.Size = UDim2.new(1, -Metrics.CheckPadding * 2, 1, -Metrics.CheckPadding * 2)
+            Mark.Position = UDim2.fromOffset(Metrics.CheckPadding, Metrics.CheckPadding)
+            Mark.BackgroundColor3 = Theme.Green
+            Mark.BorderSizePixel = 0
+            Mark.Visible = false
+            Mark.Parent = CheckBox
 
             Refs[Name] = { Label = Lbl, Box = CheckBox, Stroke = CheckStroke, Mark = Mark, Sub = Sub }
         else
@@ -424,7 +646,7 @@ local function CreateListCard(cfg)
     return Refs
 end
 
--- ================= BUILD ALL 5 CARDS VIA LOOP =================
+-- ================= BUILD CARDS VIA LOOP =================
 local CardsConfig = {
     { Col = LeftCol, Order = 1, Title = "PROFILE", Ratio = 0.45, Rows = {
         {"Name", Player.Name},
@@ -440,10 +662,10 @@ local CardsConfig = {
         {"Bone", "0", "value"},
         {"Dark Fragment", "0", "value"},
     }},
-    { Col = LeftCol, Order = 3, Title = "STATUS", Ratio = 0.36, Rows = {
-        {"World", WorldMap[game.PlaceId] or "-"},
-        {"Task", "Idle"},
-        {"Time", "00:00:00"},
+    { Col = LeftCol, Order = 3, Title = "QUEST", Mode = "check", Rows = {
+        "Quest Main",
+        "Quest Bartilo",
+        "Pull Lever",
     }},
     { Col = RightCol, Order = 1, Title = "MELEE", Mode = "check", ShowSub = true, Rows = {
         "Black Leg",
@@ -460,9 +682,9 @@ local CardsConfig = {
     }},
     { Col = RightCol, Order = 2, Title = "SWORD", Height = 130, Mode = "check", ShowSub = true, Rows = {
         "Saber",
+        "Yama",
+        "Tushita",
         "Cursed Dual Katana",
-        "Hallow Scythe",
-        "Shark Anchor",
     }},
 }
 
@@ -470,7 +692,6 @@ local UI = {}
 for _, cfg in ipairs(CardsConfig) do
     UI[cfg.Title] = CreateListCard(cfg)
 end
-UI.STATUS["Task"].TextColor3 = Theme.Green
 
 -- ================= KEYBIND: RIGHT CTRL HIDE/SHOW UI =================
 local TOGGLE_KEY = Enum.KeyCode.RightControl
@@ -494,7 +715,22 @@ end)
 
 -- ================= PUBLIC API =================
 function UI.SetTask(text)
-    UI.STATUS["Task"].Text = tostring(text or "Idle")
+    TaskValue.Text = tostring(text or "Idle")
+end
+
+function UI.SetQuest(name, done)
+    if UI.QUEST and UI.QUEST[name] then
+        QuestDone[name] = done == true
+        SetCheck(UI.QUEST[name], QuestDone[name])
+    end
+end
+
+function UI.SetMaxLevel(maxLevel)
+    MAX_LEVEL = math.max(1, tonumber(maxLevel) or MAX_LEVEL)
+end
+
+function UI.SetLevel(level, maxLevel)
+    UpdateLevelBar(level, maxLevel or MAX_LEVEL)
 end
 
 function UI.SetVisible(state)
@@ -508,18 +744,24 @@ end
 -- ================= AUTO REFRESH LOOP =================
 local OtherChecks = { "Valkyrie Helm", "Mirror Fractal" }
 local StartClock = os.clock()
+local NextQuestCheck = 0
 
 task.spawn(function()
     setthreadidentity(8)
     while ScreenGui.Parent do
         setthreadidentity(8)
-        UI.STATUS["Time"].Text = FormatTime(os.clock() - StartClock)
-        UI.STATUS["World"].Text = WorldMap[game.PlaceId] or "-"
+        local WorldName = WorldMap[game.PlaceId] or "-"
+        local Elapsed = FormatTime(os.clock() - StartClock)
+        HeaderMeta.Text = string.format('<font color="#919191">( %s )</font> <font color="#E1E1E1">%s</font>', WorldName, Elapsed)
 
         local Data = Player:FindFirstChild("Data")
         if Data then
             UI.PROFILE["Name"].Text = Player.Name
-            if Data:FindFirstChild("Level") then UI.PROFILE["Level"].Text = FormatNum(Data.Level.Value) end
+            if Data:FindFirstChild("Level") then
+                local Lv = tonumber(Data.Level.Value) or 0
+                UI.PROFILE["Level"].Text = FormatNum(Lv)
+                UpdateLevelBar(Lv, MAX_LEVEL)
+            end
             if Data:FindFirstChild("Beli") then UI.PROFILE["Beli"].Text = FormatNum(Data.Beli.Value) end
             if Data:FindFirstChild("Fragments") then UI.PROFILE["Fragments"].Text = FormatNum(Data.Fragments.Value) end
             if Data:FindFirstChild("DevilFruit") then
@@ -550,6 +792,16 @@ task.spawn(function()
 
         UI.OTHER["Bone"].Text = FormatNum(Inv["Bones"] or Inv["Bone"] or 0)
         UI.OTHER["Dark Fragment"].Text = FormatNum(Inv["Dark Fragment"] or 0)
+
+        local Now = os.clock()
+        if Now >= NextQuestCheck then
+            NextQuestCheck = Now + 5
+            RefreshQuestStates(WorldName, Inv, Mas)
+            setthreadidentity(8)
+        end
+        for Name, Entry in pairs(UI.QUEST) do
+            SetCheck(Entry, QuestDone[Name] == true)
+        end
 
         task.wait(1)
     end
