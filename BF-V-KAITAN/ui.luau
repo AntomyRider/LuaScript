@@ -4,6 +4,9 @@ local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Rep = game:GetService("ReplicatedStorage")
 
+local LANGUAGE = "TH" -- "TH" หรือ "EN"
+local IsThai = LANGUAGE == "TH"
+
 local Player = Players.LocalPlayer
 local ItemReplicationService, ItemConfig, Keys
 setthreadidentity(2)
@@ -15,7 +18,7 @@ setthreadidentity(8)
 local Remotes = Rep:FindFirstChild("Remotes")
 local CommF = Remotes and Remotes:FindFirstChild("CommF_")
 
-local MAX_LEVEL = 2800 -- ปรับเป็น 3000 ได้หากนับรวม Secret Levels
+local MAX_LEVEL = 2800
 
 local WorldMap = {
     [2753915549] = "Main",
@@ -23,8 +26,65 @@ local WorldMap = {
     [7449423635] = "Zou",       [100117331123089] = "Zou",
 }
 
--- ================= FONT LOADER (JetBrains Mono) =================
+-- ================= TRANSLATION =================
+local TH = {
+    ["PROFILE"] = "โปรไฟล์", ["OTHER"] = "อื่นๆ", ["QUEST"] = "เควสต์",
+    ["MELEE"] = "หมัด", ["SWORD"] = "ดาบ",
+    ["Name"] = "ชื่อ", ["Level"] = "เลเวล", ["Beli"] = "เบลี", ["Fragments"] = "เศษ",
+    ["Fruit"] = "ผลปีศาจ", ["Race"] = "เผ่า",
+    ["Valkyrie Helm"] = "หมวกวาลคีรี", ["Mirror Fractal"] = "กระจกเฟรกทัล",
+    ["Bone"] = "กระดูก", ["Dark Fragment"] = "เศษมืด",
+    ["Quest Main"] = "เควสหลัก", ["Quest Bartilo"] = "เควสบาร์ติโล", ["Pull Lever"] = "ดึงคันโยก",
+    ["Black Leg"] = "ขาดำ", ["Electro"] = "อิเล็กโทร", ["Fishman Karate"] = "คาราเต้เงือก",
+    ["Dragon Claw"] = "กรงเล็บมังกร", ["Superhuman"] = "ซูเปอร์ฮิวแมน", ["Death Step"] = "เดธสเต็ป",
+    ["Sharkman Karate"] = "คาราเต้ฉลาม", ["Electric Claw"] = "กรงเล็บไฟฟ้า",
+    ["Dragon Talon"] = "เล็บมังกร", ["Godhuman"] = "โกดฮิวแมน", ["Sanguine Art"] = "ศิลปะโลหิต",
+    ["Saber"] = "เซเบอร์", ["Yama"] = "ยามะ", ["Tushita"] = "ทูชิตะ",
+    ["Cursed Dual Katana"] = "คาตานะคู่สาป",
+    ["LEVEL"] = "เลเวล", ["TASK"] = "งาน", ["Idle"] = "ว่าง", ["None"] = "ไม่มี",
+    ["Main"] = "ทะเลที่ 1", ["Dressrosa"] = "ทะเลที่ 2", ["Zou"] = "ทะเลที่ 3",
+}
+
+local RaceTH = {
+    ["Human"] = "มนุษย์", ["Mink"] = "มิงค์", ["Fishman"] = "มนุษย์เงือก",
+    ["Skypiean"] = "ชาวสกายเปีย", ["Skypiea"] = "ชาวสกายเปีย",
+    ["Ghoul"] = "กูล", ["Cyborg"] = "ไซบอร์ก", ["Angel"] = "เทวดา",
+}
+
+-- แปลข้อความ (คีย์ภายในยังเป็นอังกฤษ)
+local function L(key)
+    if IsThai and TH[key] then return TH[key] end
+    return key
+end
+
+-- ตัดข้อความที่ยาวเกินกำหนด (นับตามอักขระ UTF-8)
+local function Cut(text, maxLen)
+    text = tostring(text)
+    local len = utf8.len(text)
+    if len and len > maxLen then
+        return text:sub(1, utf8.offset(text, maxLen + 1) - 1) .. "…"
+    end
+    return text
+end
+
+local function TranslateRace(text)
+    if not IsThai then return text end
+    for en, th in pairs(RaceTH) do
+        if text:find(en, 1, true) then
+            return (text:gsub(en, th))
+        end
+    end
+    return text
+end
+
+-- ================= FONT LOADER =================
 local function LoadJetBrainsMono()
+    if IsThai then
+        -- JetBrains Mono ไม่มีอักษรไทย
+        return Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular),
+               Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.SemiBold)
+    end
+
     local FallbackReg = Font.new("rbxasset://fonts/families/RobotoMono.json", Enum.FontWeight.Regular)
     local FallbackMed = Font.new("rbxasset://fonts/families/RobotoMono.json", Enum.FontWeight.Medium)
     if not (writefile and isfile and getcustomasset) then
@@ -84,8 +144,10 @@ local Theme = {
 local Metrics = {
     RowHeight    = 20,
     RowGap       = 2,
-    TextSize     = 12,
-    TitleSize    = 12,
+    TextSize     = IsThai and 15 or 12,
+    SmallSize    = IsThai and 14 or 11,
+    TitleSize    = IsThai and 15 or 12,
+    HeaderSize   = IsThai and 17 or 14,
     TitleH       = 26,
     CheckSize    = 14,
     CheckPadding = 3,
@@ -118,7 +180,7 @@ local function FormatTime(sec)
     return string.format("%02d:%02d:%02d", math.floor(sec / 3600), math.floor((sec % 3600) / 60), sec % 60)
 end
 
--- ================= SELF-CONTAINED DATA FETCHERS =================
+-- ================= DATA FETCHERS =================
 local function GetRaceText()
     local Gui = Player:FindFirstChild("PlayerGui")
     local Node = Gui
@@ -131,12 +193,12 @@ local function GetRaceText()
 
     if Node and (Node:IsA("TextLabel") or Node:IsA("TextButton")) and Node.Text ~= "" then
         local Clean = Node.Text:gsub("^%s*Race%s*:%s*", ""):gsub("%s+$", "")
-        if Clean ~= "" then return Clean end
+        if Clean ~= "" then return TranslateRace(Clean) end
     end
 
     local Data = Player:FindFirstChild("Data")
     if Data and Data:FindFirstChild("Race") then
-        return tostring(Data.Race.Value)
+        return TranslateRace(tostring(Data.Race.Value))
     end
     return "-"
 end
@@ -192,7 +254,6 @@ local function RefreshQuestStates(worldName, inv, mas)
         CommF = Remotes and Remotes:FindFirstChild("CommF_")
     end
 
-    -- 1) Quest Main (Unlock Second Sea / Dressrosa)
     if not QuestDone["Quest Main"] then
         if worldName == "Dressrosa" or worldName == "Zou" then
             QuestDone["Quest Main"] = true
@@ -204,7 +265,6 @@ local function RefreshQuestStates(worldName, inv, mas)
         end
     end
 
-    -- 2) Quest Bartilo
     if not QuestDone["Quest Bartilo"] then
         if worldName == "Zou" or HasItem(inv, mas, "Warrior Helmet") then
             QuestDone["Quest Bartilo"] = true
@@ -216,7 +276,6 @@ local function RefreshQuestStates(worldName, inv, mas)
         end
     end
 
-    -- 3) Pull Lever (Temple of Time / Race V4)
     if not QuestDone["Pull Lever"] and CommF then
         local ok, res = pcall(CommF.InvokeServer, CommF, "CheckTempleDoor")
         if ok and res == true then
@@ -284,7 +343,7 @@ HeaderTitle.Position = UDim2.fromOffset(10, 0)
 HeaderTitle.BackgroundTransparency = 1
 HeaderTitle.Text = "TERMINAL HUB | BLOX FRUITS"
 HeaderTitle.TextColor3 = Theme.Text
-HeaderTitle.TextSize = 14
+HeaderTitle.TextSize = Metrics.HeaderSize
 HeaderTitle.FontFace = FontMedium
 HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left
 HeaderTitle.Parent = Header
@@ -295,9 +354,9 @@ HeaderMeta.Size = UDim2.new(0.45, -10, 1, 0)
 HeaderMeta.Position = UDim2.new(0.55, 0, 0, 0)
 HeaderMeta.BackgroundTransparency = 1
 HeaderMeta.RichText = true
-HeaderMeta.Text = string.format('<font color="#919191">( %s )</font> <font color="#E1E1E1">00:00:00</font>', WorldMap[game.PlaceId] or "-")
+HeaderMeta.Text = string.format('<font color="#919191">( %s )</font> <font color="#E1E1E1">00:00:00</font>', L(WorldMap[game.PlaceId] or "-"))
 HeaderMeta.TextColor3 = Theme.Text
-HeaderMeta.TextSize = 12
+HeaderMeta.TextSize = Metrics.TextSize
 HeaderMeta.FontFace = FontMedium
 HeaderMeta.TextXAlignment = Enum.TextXAlignment.Right
 HeaderMeta.Parent = Header
@@ -316,7 +375,7 @@ Content.Size = UDim2.new(1, 0, 1, -42)
 Content.BackgroundTransparency = 1
 Content.Parent = Main
 
--- ================= MINECRAFT-STYLE LEVEL PROGRESS BAR =================
+-- ================= LEVEL PROGRESS BAR =================
 local LevelSection = Instance.new("Frame")
 LevelSection.Name = "LevelProgressSection"
 LevelSection.Position = UDim2.fromOffset(8, 8)
@@ -329,9 +388,9 @@ LevelLeftLbl.Size = UDim2.new(0.5, 0, 0, 14)
 LevelLeftLbl.Position = UDim2.fromOffset(2, 0)
 LevelLeftLbl.BackgroundTransparency = 1
 LevelLeftLbl.RichText = true
-LevelLeftLbl.Text = '<font color="#919191">LEVEL</font> <font color="#4ADE80">0</font>'
+LevelLeftLbl.Text = string.format('<font color="#919191">%s</font> <font color="#4ADE80">0</font>', L("LEVEL"))
 LevelLeftLbl.TextColor3 = Theme.Text
-LevelLeftLbl.TextSize = 11
+LevelLeftLbl.TextSize = Metrics.SmallSize
 LevelLeftLbl.FontFace = FontMedium
 LevelLeftLbl.TextXAlignment = Enum.TextXAlignment.Left
 LevelLeftLbl.Parent = LevelSection
@@ -342,7 +401,7 @@ LevelRightLbl.Position = UDim2.new(0.5, 0, 0, 0)
 LevelRightLbl.BackgroundTransparency = 1
 LevelRightLbl.Text = string.format("0 / %s (0.0%%)", FormatNum(MAX_LEVEL))
 LevelRightLbl.TextColor3 = Theme.Muted
-LevelRightLbl.TextSize = 11
+LevelRightLbl.TextSize = Metrics.SmallSize
 LevelRightLbl.FontFace = FontRegular
 LevelRightLbl.TextXAlignment = Enum.TextXAlignment.Right
 LevelRightLbl.Parent = LevelSection
@@ -409,7 +468,7 @@ local function UpdateLevelBar(level, maxLevel)
     local cap = math.max(1, tonumber(maxLevel) or MAX_LEVEL)
     local pct = math.clamp(lv / cap, 0, 1)
 
-    LevelLeftLbl.Text = string.format('<font color="#919191">LEVEL</font> <font color="#4ADE80">%s</font>', FormatNum(lv))
+    LevelLeftLbl.Text = string.format('<font color="#919191">%s</font> <font color="#4ADE80">%s</font>', L("LEVEL"), FormatNum(lv))
     LevelRightLbl.Text = string.format("%s / %s (%.1f%%)", FormatNum(lv), FormatNum(cap), pct * 100)
 
     if math.abs(pct - LastLevelPct) > 0.0001 then
@@ -425,7 +484,7 @@ local function UpdateLevelBar(level, maxLevel)
     end
 end
 
--- ================= FULL-WIDTH TASK BAR =================
+-- ================= TASK BAR =================
 local TaskBar = Instance.new("Frame")
 TaskBar.Name = "TaskBar"
 TaskBar.Position = UDim2.fromOffset(8, 8 + Metrics.BarSectionH + 8)
@@ -439,9 +498,9 @@ local TaskTag = Instance.new("TextLabel")
 TaskTag.Size = UDim2.new(0, 36, 1, 0)
 TaskTag.Position = UDim2.fromOffset(10, 0)
 TaskTag.BackgroundTransparency = 1
-TaskTag.Text = "TASK"
+TaskTag.Text = L("TASK")
 TaskTag.TextColor3 = Theme.Muted
-TaskTag.TextSize = 11
+TaskTag.TextSize = Metrics.SmallSize
 TaskTag.FontFace = FontMedium
 TaskTag.TextXAlignment = Enum.TextXAlignment.Left
 TaskTag.Parent = TaskBar
@@ -458,7 +517,7 @@ TaskValue.Name = "TaskValue"
 TaskValue.Size = UDim2.new(1, -66, 1, 0)
 TaskValue.Position = UDim2.fromOffset(56, 0)
 TaskValue.BackgroundTransparency = 1
-TaskValue.Text = "Idle"
+TaskValue.Text = L("Idle")
 TaskValue.TextColor3 = Theme.Green
 TaskValue.TextSize = Metrics.TextSize
 TaskValue.FontFace = FontMedium
@@ -466,7 +525,7 @@ TaskValue.TextXAlignment = Enum.TextXAlignment.Left
 TaskValue.TextTruncate = Enum.TextTruncate.AtEnd
 TaskValue.Parent = TaskBar
 
--- Content (2 Columns below Task Bar)
+-- Columns
 local function CreateColumn(xOffset)
     local Col = Instance.new("Frame")
     Col.Size = UDim2.fromOffset(216, 420)
@@ -484,7 +543,7 @@ end
 local LeftCol = CreateColumn(8)
 local RightCol = CreateColumn(232)
 
--- ================= REUSABLE CARD BUILDER =================
+-- ================= CARD BUILDER =================
 local function SetCheck(entry, owned, subText, subGreen)
     entry.Label.TextColor3 = owned and Theme.Text or Theme.Muted
     entry.Box.BackgroundColor3 = Theme.TileBg
@@ -521,7 +580,7 @@ local function CreateListCard(cfg)
     local TitleLbl = Instance.new("TextLabel")
     TitleLbl.Size = UDim2.new(1, 0, 0, Metrics.TitleH)
     TitleLbl.BackgroundTransparency = 1
-    TitleLbl.Text = cfg.Title
+    TitleLbl.Text = L(cfg.Title)
     TitleLbl.TextColor3 = Theme.Title
     TitleLbl.TextSize = Metrics.TitleSize
     TitleLbl.FontFace = FontMedium
@@ -573,7 +632,7 @@ local function CreateListCard(cfg)
             local Lbl = Instance.new("TextLabel")
             Lbl.Size = UDim2.new(1, -RightSpace, 1, 0)
             Lbl.BackgroundTransparency = 1
-            Lbl.Text = Name
+            Lbl.Text = Cut(L(Name), 16)
             Lbl.TextColor3 = Theme.Muted
             Lbl.TextSize = Metrics.TextSize
             Lbl.FontFace = FontRegular
@@ -619,7 +678,7 @@ local function CreateListCard(cfg)
             local Lbl = Instance.new("TextLabel")
             Lbl.Size = UDim2.new(Ratio, -4, 1, 0)
             Lbl.BackgroundTransparency = 1
-            Lbl.Text = Name
+            Lbl.Text = Cut(L(Name), 14)
             Lbl.TextColor3 = Theme.Muted
             Lbl.TextSize = Metrics.TextSize
             Lbl.FontFace = FontRegular
@@ -646,7 +705,7 @@ local function CreateListCard(cfg)
     return Refs
 end
 
--- ================= BUILD CARDS VIA LOOP =================
+-- ================= BUILD CARDS =================
 local CardsConfig = {
     { Col = LeftCol, Order = 1, Title = "PROFILE", Ratio = 0.45, Rows = {
         {"Name", Player.Name},
@@ -693,7 +752,7 @@ for _, cfg in ipairs(CardsConfig) do
     UI[cfg.Title] = CreateListCard(cfg)
 end
 
--- ================= KEYBIND: RIGHT CTRL HIDE/SHOW UI =================
+-- ================= KEYBIND: RIGHT CTRL =================
 local TOGGLE_KEY = Enum.KeyCode.RightControl
 local Visible = true
 
@@ -715,7 +774,7 @@ end)
 
 -- ================= PUBLIC API =================
 function UI.SetTask(text)
-    TaskValue.Text = tostring(text or "Idle")
+    TaskValue.Text = Cut(L(tostring(text or "Idle")), 40)
 end
 
 function UI.SetQuest(name, done)
@@ -752,11 +811,11 @@ task.spawn(function()
         setthreadidentity(8)
         local WorldName = WorldMap[game.PlaceId] or "-"
         local Elapsed = FormatTime(os.clock() - StartClock)
-        HeaderMeta.Text = string.format('<font color="#919191">( %s )</font> <font color="#E1E1E1">%s</font>', WorldName, Elapsed)
+        HeaderMeta.Text = string.format('<font color="#919191">( %s )</font> <font color="#E1E1E1">%s</font>', L(WorldName), Elapsed)
 
         local Data = Player:FindFirstChild("Data")
         if Data then
-            UI.PROFILE["Name"].Text = Player.Name
+            UI.PROFILE["Name"].Text = Cut(Player.Name, 14)
             if Data:FindFirstChild("Level") then
                 local Lv = tonumber(Data.Level.Value) or 0
                 UI.PROFILE["Level"].Text = FormatNum(Lv)
@@ -766,10 +825,11 @@ task.spawn(function()
             if Data:FindFirstChild("Fragments") then UI.PROFILE["Fragments"].Text = FormatNum(Data.Fragments.Value) end
             if Data:FindFirstChild("DevilFruit") then
                 local F = Data.DevilFruit.Value
-                UI.PROFILE["Fruit"].Text = (F ~= "" and (F:match("^([^%-]+)") or F)) or "None"
+                local FruitName = (F ~= "" and (F:match("^([^%-]+)") or F)) or L("None")
+                UI.PROFILE["Fruit"].Text = Cut(FruitName, 12)
             end
         end
-        UI.PROFILE["Race"].Text = GetRaceText()
+        UI.PROFILE["Race"].Text = Cut(GetRaceText(), 12)
 
         local Inv, Mas = FetchInventorySnapshot()
         setthreadidentity(8)
