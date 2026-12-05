@@ -309,6 +309,18 @@ ScreenGui.DisplayOrder = 999999
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = GuiParent
 
+local BrandIcon = Instance.new("ImageLabel")
+BrandIcon.Name = "BrandIcon"
+BrandIcon.Size = UDim2.fromScale(1, 1)
+BrandIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+BrandIcon.Position = UDim2.fromScale(0.5, 0.5)
+BrandIcon.BackgroundTransparency = 1
+BrandIcon.Image = "rbxassetid://126888886738570"
+BrandIcon.ScaleType = Enum.ScaleType.Fit
+BrandIcon.ImageTransparency = 0.7
+BrandIcon.ZIndex = 0
+BrandIcon.Parent = ScreenGui
+
 local Backdrop = Instance.new("Frame")
 Backdrop.Name = "Backdrop"
 Backdrop.Size = UDim2.fromScale(1, 1)
@@ -758,6 +770,7 @@ local Visible = true
 
 local function ApplyVisible(state)
     Visible = state == true
+    BrandIcon.Visible = Visible
     Backdrop.Visible = Visible
     Main.Visible = Visible
 end
